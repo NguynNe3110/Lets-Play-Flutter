@@ -1,0 +1,7 @@
+targets:
+  $default:
+    builders:
+      graphql_codegen:
+        options:
+          assetsPath: lib/src/repository/source/api/graphql/**.graphql
+          outputDirectory: ../model/generated
