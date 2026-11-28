@@ -4,6 +4,26 @@ The Room data layer implements the 43 operations in `RoomRepository`: room
 membership, proposals/votes, availability, collaboration, expenses/settlements,
 notifications, Calendar links, and SSE.
 
+## Room organization
+
+The focused implementations are in `lib/src/repository/room/`:
+
+- `room_membership_repository_impl.dart`: rooms, members, and realtime.
+- `room_proposal_repository_impl.dart`: proposals, voting, comments, itinerary.
+- `room_availability_repository_impl.dart`: availability polls.
+- `room_collaboration_repository_impl.dart`: plan, attendance, preferences, rides.
+- `room_expense_repository_impl.dart`: expenses and settlements.
+- `room_integration_repository_impl.dart`: notifications and Calendar links.
+
+Their contracts are in `domain/lib/src/repository/room/`. The original
+`RoomRepository` and `RoomRepositoryImpl` remain as compatibility facades.
+Existing credential/mapping helpers are shared through `RoomRepositoryContext`.
+
+Each of the 43 operations has a use case in
+`domain/lib/src/usecase/letplay/<group>/`. Future operations use the base
+Input/Output pattern; watching events returns `Stream<RoomEvent>`.
+The original create-room import path re-exports its membership use case.
+
 ## Backend configuration
 
 Pass `--dart-define=LETS_PLAY_API_BASE_URL=https://your-backend.example` when
@@ -30,7 +50,13 @@ Room requests use a dedicated client, separate from the legacy sample endpoints.
 
 ## Code generation
 
-Run from this package:
+Generate the grouped use cases first, from the `domain` package:
+
+```powershell
+dart run build_runner build --force-jit --build-filter="lib/src/usecase/letplay/**" --build-filter="lib/src/di/di.config.dart"
+```
+
+Then run from the `data` package:
 
 ```powershell
 dart run build_runner build --force-jit --build-filter="lib/src/repository/source/api/model/letplay/**" --build-filter="lib/src/di/di.config.dart"

@@ -1,4 +1,5 @@
 import 'package:data/data.dart';
+import 'package:data/src/repository/room/room_repository_context.dart';
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -67,17 +68,15 @@ class RoomTestMappers {
     RoomApiService service,
     AppPreferences preferences,
     RoomTokenStore tokens,
-  ) => RoomRepositoryImpl(
-    service, preferences, tokens,
-    room,
-    accountRoom,
-    roomPreview,
-    myRoom,
-    roomCollaboration,
-    roomExpenses,
-    myExpenses,
-    expense,
-    calendarLink,
-    events,
-  );
+  ) {
+    final context = RoomRepositoryContext(service, preferences, tokens, room);
+    return RoomRepositoryImpl(
+      RoomMembershipRepositoryImpl(context, accountRoom, roomPreview, myRoom, events),
+      RoomProposalRepositoryImpl(context),
+      RoomAvailabilityRepositoryImpl(context),
+      RoomCollaborationRepositoryImpl(context, roomCollaboration),
+      RoomExpenseRepositoryImpl(context, roomExpenses, myExpenses, expense),
+      RoomIntegrationRepositoryImpl(context, calendarLink),
+    );
+  }
 }
