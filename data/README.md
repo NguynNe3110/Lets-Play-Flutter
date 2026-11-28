@@ -1,12 +1,12 @@
 # Data
 
-The Room data layer implements the 43 operations in `RoomRepository`: room
+The Room data layer implements 43 operations across six repositories: room
 membership, proposals/votes, availability, collaboration, expenses/settlements,
 notifications, Calendar links, and SSE.
 
 ## Room organization
 
-The focused implementations are in `lib/src/repository/room/`:
+The focused implementations are in `lib/src/repository/`, alongside the base implementation:
 
 - `room_membership_repository_impl.dart`: rooms, members, and realtime.
 - `room_proposal_repository_impl.dart`: proposals, voting, comments, itinerary.
@@ -15,8 +15,8 @@ The focused implementations are in `lib/src/repository/room/`:
 - `room_expense_repository_impl.dart`: expenses and settlements.
 - `room_integration_repository_impl.dart`: notifications and Calendar links.
 
-Their contracts are in `domain/lib/src/repository/room/`. The original
-`RoomRepository` and `RoomRepositoryImpl` remain as compatibility facades.
+Their contracts are in `domain/lib/src/repository/`, alongside the base
+`Repository`. Use cases and tests call the focused repositories directly.
 Existing credential/mapping helpers are shared through `RoomRepositoryContext`.
 
 Each of the 43 operations has a use case in

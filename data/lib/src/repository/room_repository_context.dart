@@ -2,11 +2,11 @@ import 'package:domain/domain.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared/shared.dart';
 
-import '../source/api/mapper/letplay/api_room_data_mapper.dart';
-import '../source/api/model/letplay/api_room_data.dart';
-import '../source/api/room_api_service.dart';
-import '../source/preference/app_preferences.dart';
-import '../source/preference/room_token_store.dart';
+import 'source/api/mapper/letplay/api_room_data_mapper.dart';
+import 'source/api/model/letplay/api_room_data.dart';
+import 'source/api/room_api_service.dart';
+import 'source/preference/app_preferences.dart';
+import 'source/preference/room_token_store.dart';
 
 /// Existing credential and room-response helpers shared by the feature repos.
 @LazySingleton()

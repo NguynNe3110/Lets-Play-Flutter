@@ -1,4 +1,4 @@
-import '../../../domain.dart';
+import '../../domain.dart';
 
 /// Room Membership Repository.
 abstract class RoomMembershipRepository {

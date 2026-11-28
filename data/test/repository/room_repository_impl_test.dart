@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:data/data.dart';
+import 'package:data/src/repository/room_repository_context.dart';
 import 'package:dio/dio.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +18,11 @@ void main() {
   late MockRoomHttpAdapter adapter;
   late MockRoomPreferences preferences;
   late MockRoomTokenStore tokens;
-  late RoomRepositoryImpl repository;
+  late RoomMembershipRepository membership;
+  late RoomProposalRepository proposals;
+  late RoomCollaborationRepository collaboration;
+  late RoomExpenseRepository expenses;
+  late RoomIntegrationRepository integrations;
   late RoomTestMappers mappers;
   late List<RequestOptions> requests;
   late Map<String, String> savedTokens;
@@ -69,7 +74,16 @@ void main() {
 
     mappers = RoomTestMappers();
     final service = RoomApiService(client, RoomSseClient(client));
-    repository = mappers.repository(service, preferences, tokens);
+    final context = RoomRepositoryContext(service, preferences, tokens, mappers.room);
+    membership = RoomMembershipRepositoryImpl(
+      context, mappers.accountRoom, mappers.roomPreview, mappers.myRoom, mappers.events,
+    );
+    proposals = RoomProposalRepositoryImpl(context);
+    collaboration = RoomCollaborationRepositoryImpl(context, mappers.roomCollaboration);
+    expenses = RoomExpenseRepositoryImpl(
+      context, mappers.roomExpenses, mappers.myExpenses, mappers.expense,
+    );
+    integrations = RoomIntegrationRepositoryImpl(context, mappers.calendarLink);
   });
 
   tearDown(() => client.dio.close(force: true));
@@ -138,7 +152,7 @@ void main() {
       'id': 'room-1', 'accessToken': 'guest-secret',
     }, status: 201);
     var completed = false;
-    final pending = repository.createRoom(
+    final pending = membership.createRoom(
       requestId: 'request-1', guestId: 'guest-1',
       displayName: 'An', roomName: 'Weekend',
     ).then((room) {
@@ -163,7 +177,7 @@ void main() {
     when(() => tokens.save(any(), any())).thenThrow(StateError('Storage unavailable'));
 
     await expectLater(
-      repository.createRoom(
+      membership.createRoom(
         requestId: 'request-1', guestId: 'guest-1',
         displayName: 'An', roomName: 'Weekend',
       ),
@@ -172,7 +186,7 @@ void main() {
   });
 
   test('account creation uses account auth and needs no guest token', () async {
-    final room = await repository.createRoom(
+    final room = await membership.createRoom(
       requestId: 'request-1', guestId: 'guest-1',
       displayName: 'An', roomName: 'Weekend',
     );
@@ -184,7 +198,7 @@ void main() {
   test('guest join cannot succeed without a returned or persisted token', () async {
     accountToken = '';
     await expectLater(
-      repository.joinRoom(
+      membership.joinRoom(
         guestId: 'guest-1', displayName: 'An', inviteCode: 'ABC123',
       ),
       throwsA(isA<RemoteException>().having(
@@ -195,7 +209,7 @@ void main() {
 
   test('room operations prefer the saved guest membership over another account', () async {
     savedTokens['room-1'] = 'guest-secret';
-    await repository.getRoom(roomId: 'room-1');
+    await membership.getRoom(roomId: 'room-1');
     expect(requests.single.headers['Authorization'], 'Bearer guest-secret');
   });
 
@@ -205,7 +219,7 @@ void main() {
       {'roomId': 'room-1', 'viewerRole': 'HOST'},
     ]);
 
-    final rooms = await repository.getMyRooms();
+    final rooms = await membership.getMyRooms();
     expect(rooms.single.viewerRole, RoomRole.host);
     expect(requests.single.headers['Authorization'], 'Bearer account-session');
     expect(requests.single.headers['X-Guest-Tokens'], 'guest-a,guest-b');
@@ -213,7 +227,7 @@ void main() {
 
   test('mine without any credentials returns an empty list without HTTP', () async {
     accountToken = '';
-    expect(await repository.getMyRooms(), isEmpty);
+    expect(await membership.getMyRooms(), isEmpty);
     expect(requests, isEmpty);
   });
 
@@ -221,14 +235,14 @@ void main() {
     savedTokens['room-1'] = 'guest-secret';
     respond = (_) => ResponseBody.fromString('', 200);
 
-    await repository.claimRoom(roomId: 'room-1');
+    await membership.claimRoom(roomId: 'room-1');
     expect(requests.single.headers['Authorization'], 'Bearer account-session');
     expect(requests.single.headers['X-Guest-Token'], 'guest-secret');
   });
 
   test('missing claim credentials fail before HTTP', () async {
     await expectLater(
-      repository.claimRoom(roomId: 'room-1'),
+      membership.claimRoom(roomId: 'room-1'),
       throwsA(isA<RemoteException>().having(
         (error) => error.httpErrorCode, 'status', 401,
       )),
@@ -237,7 +251,7 @@ void main() {
   });
 
   test('completion sends false but omits an unspecified skipped key', () async {
-    await repository.updateProposalCompletion(
+    await proposals.updateProposalCompletion(
       roomId: 'room-1', proposalId: 'proposal-1', completed: false,
     );
     expect(requests.single.method, 'PUT');
@@ -246,7 +260,7 @@ void main() {
 
   test('expense requests serialize only allocation ids and integer amounts', () async {
     respond = (_) => jsonResponse({'id': 'expense-1', 'totalAmount': 100000});
-    final expense = await repository.createExpense(
+    final expense = await expenses.createExpense(
       roomId: 'room-1', title: 'Dinner', totalAmount: 100000,
       payers: const [
         ExpenseAllocation(membershipId: 'member-1', displayName: 'An', amount: 100000),
@@ -262,13 +276,13 @@ void main() {
   });
 
   test('legacy IDEAS is normalized to the supported submit phase', () async {
-    await repository.changeRoomPhase(roomId: 'room-1', phase: RoomPhase.ideas);
+    await proposals.changeRoomPhase(roomId: 'room-1', phase: RoomPhase.ideas);
     expect(requests.single.data, {'phase': 'COLLECTING'});
   });
 
   test('read-only attendance states cannot be submitted', () async {
     await expectLater(
-      repository.updateAttendance(roomId: 'room-1', status: AttendanceStatus.noResponse),
+      collaboration.updateAttendance(roomId: 'room-1', status: AttendanceStatus.noResponse),
       throwsArgumentError,
     );
     expect(requests, isEmpty);
@@ -276,20 +290,20 @@ void main() {
 
   test('a null calendar link stays null', () async {
     respond = (_) => jsonResponse(null);
-    expect(await repository.getCalendarLink(roomId: 'room-1'), isNull);
+    expect(await integrations.getCalendarLink(roomId: 'room-1'), isNull);
   });
 
   test('204 operations succeed and preserve guest access for historical expenses', () async {
     savedTokens['room-1'] = 'guest-secret';
     respond = (_) => ResponseBody.fromString('', 204);
-    await repository.leaveRoom(roomId: 'room-1');
+    await membership.leaveRoom(roomId: 'room-1');
     expect(savedTokens['room-1'], 'guest-secret');
   });
 
   test('preview uses no auth and rejects missing identity', () async {
     respond = (_) => jsonResponse({});
     await expectLater(
-      repository.previewRoom(inviteCode: 'ABC123'),
+      membership.previewRoom(inviteCode: 'ABC123'),
       throwsA(isA<RemoteException>().having(
         (error) => error.kind, 'kind', RemoteExceptionKind.decodeError,
       )),
@@ -300,7 +314,7 @@ void main() {
   test('malformed JSON shape is a decode error', () async {
     respond = (_) => jsonResponse([]);
     await expectLater(
-      repository.previewRoom(inviteCode: 'ABC123'),
+      membership.previewRoom(inviteCode: 'ABC123'),
       throwsA(isA<RemoteException>().having(
         (error) => error.kind, 'kind', RemoteExceptionKind.decodeError,
       )),
@@ -314,7 +328,7 @@ void main() {
       headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
     );
     try {
-      await repository.previewRoom(inviteCode: 'ABC123');
+      await membership.previewRoom(inviteCode: 'ABC123');
       fail('Expected a decoding failure');
     } on RemoteException catch (error) {
       expect(error.kind, RemoteExceptionKind.decodeError);
@@ -327,7 +341,7 @@ void main() {
       'code': '403 FORBIDDEN', 'message': 'Bạn không có quyền thao tác.',
     }, status: 403);
     await expectLater(
-      repository.getRoom(roomId: 'room-1'),
+      membership.getRoom(roomId: 'room-1'),
       throwsA(isA<RemoteException>()
           .having((error) => error.httpErrorCode, 'status', 403)
           .having((error) => error.generalServerErrorId, 'code', '403 FORBIDDEN')
