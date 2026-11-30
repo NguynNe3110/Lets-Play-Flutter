@@ -39,7 +39,7 @@ dev_dependencies:
   bloc_test: 9.1.6
   build_runner: 2.15.0
   custom_lint: 0.8.1
-  flutter_gen_runner: 5.14.0
+  flutter_gen_runner: 5.14.1
   flutter_launcher_icons: 0.13.1
   flutter_lints: 3.0.1
   flutter_native_splash: 2.4.8
@@ -77,6 +77,7 @@ flutter:
   default-flavor: develop
   assets:
     - assets/images/
+    - assets/icons/
   # Be Vietnam Pro: weights used by the product typography.
   fonts:
     - family: BeVietnamPro

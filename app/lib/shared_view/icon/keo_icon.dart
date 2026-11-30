@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app.dart';
 
@@ -41,8 +40,336 @@ enum KeoIconType {
   bolt,
   grid,
   edit,
-  cloud,
+  cloud;
+
+  SvgGenImage get asset {
+    switch (this) {
+      case KeoIconType.home:
+        return Assets.icons.home;
+      case KeoIconType.camera:
+        return Assets.icons.camera;
+      case KeoIconType.rooms:
+        return Assets.icons.rooms;
+      case KeoIconType.gallery:
+        return Assets.icons.gallery;
+      case KeoIconType.chat:
+        return Assets.icons.chat;
+      case KeoIconType.bell:
+        return Assets.icons.bell;
+      case KeoIconType.plus:
+        return Assets.icons.plus;
+      case KeoIconType.arrow:
+        return Assets.icons.arrow;
+      case KeoIconType.back:
+        return Assets.icons.back;
+      case KeoIconType.close:
+        return Assets.icons.close;
+      case KeoIconType.check:
+        return Assets.icons.check;
+      case KeoIconType.users:
+        return Assets.icons.users;
+      case KeoIconType.lock:
+        return Assets.icons.lock;
+      case KeoIconType.heart:
+        return Assets.icons.heart;
+      case KeoIconType.clock:
+        return Assets.icons.clock;
+      case KeoIconType.pin:
+        return Assets.icons.pin;
+      case KeoIconType.wallet:
+        return Assets.icons.wallet;
+      case KeoIconType.settings:
+        return Assets.icons.settings;
+      case KeoIconType.more:
+        return Assets.icons.more;
+      case KeoIconType.leaf:
+        return Assets.icons.leaf;
+      case KeoIconType.up:
+        return Assets.icons.up;
+      case KeoIconType.down:
+        return Assets.icons.down;
+      case KeoIconType.trash:
+        return Assets.icons.trash;
+      case KeoIconType.send:
+        return Assets.icons.send;
+      case KeoIconType.logout:
+        return Assets.icons.logout;
+      case KeoIconType.refresh:
+        return Assets.icons.refresh;
+      case KeoIconType.sun:
+        return Assets.icons.sun;
+      case KeoIconType.flag:
+        return Assets.icons.flag;
+      case KeoIconType.link:
+        return Assets.icons.link;
+      case KeoIconType.car:
+        return Assets.icons.car;
+      case KeoIconType.info:
+        return Assets.icons.info;
+      case KeoIconType.eye:
+        return Assets.icons.eye;
+      case KeoIconType.download:
+        return Assets.icons.download;
+      case KeoIconType.star:
+        return Assets.icons.star;
+      case KeoIconType.bolt:
+        return Assets.icons.bolt;
+      case KeoIconType.grid:
+        return Assets.icons.grid;
+      case KeoIconType.edit:
+        return Assets.icons.edit;
+      case KeoIconType.cloud:
+        return Assets.icons.cloud;
+    }
+  }
+
+  String get assetPath => asset.path;
 }
+
+class KeoIconSpec {
+  const KeoIconSpec({
+    required this.type,
+    required this.prototypeKey,
+    required this.category,
+    required this.description,
+  });
+
+  final KeoIconType type;
+  final String prototypeKey;
+  final String category;
+  final String description;
+}
+
+const Map<KeoIconType, KeoIconSpec> keoIconMap = {
+  KeoIconType.home: KeoIconSpec(
+    type: KeoIconType.home,
+    prototypeKey: 'home',
+    category: 'Điều hướng',
+    description: 'Tab Home trên thanh điều hướng nổi',
+  ),
+  KeoIconType.rooms: KeoIconSpec(
+    type: KeoIconType.rooms,
+    prototypeKey: 'rooms',
+    category: 'Điều hướng',
+    description: 'Tab Kèo & tab Kế hoạch trong chi tiết kèo',
+  ),
+  KeoIconType.clock: KeoIconSpec(
+    type: KeoIconType.clock,
+    prototypeKey: 'clock',
+    category: 'Điều hướng',
+    description: 'Tab Thời gian, lịch rảnh, thời lượng ý tưởng',
+  ),
+  KeoIconType.arrow: KeoIconSpec(
+    type: KeoIconType.arrow,
+    prototypeKey: 'arrow',
+    category: 'Điều hướng',
+    description: 'Đi tiếp, xem chi tiết, mũi tên người trả -> người nhận',
+  ),
+  KeoIconType.back: KeoIconSpec(
+    type: KeoIconType.back,
+    prototypeKey: 'back',
+    category: 'Điều hướng',
+    description: 'Quay lại màn trước, quay về camera, ảnh trước',
+  ),
+  KeoIconType.up: KeoIconSpec(
+    type: KeoIconType.up,
+    prototypeKey: 'up',
+    category: 'Điều hướng',
+    description: 'Đưa hoạt động lên trong sắp lịch, ảnh trước',
+  ),
+  KeoIconType.down: KeoIconSpec(
+    type: KeoIconType.down,
+    prototypeKey: 'down',
+    category: 'Điều hướng',
+    description: 'Mở dropdown lọc bạn bè / nơi gửi, đưa hoạt động xuống',
+  ),
+  KeoIconType.camera: KeoIconSpec(
+    type: KeoIconType.camera,
+    prototypeKey: 'camera',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Mở camera, chụp cho album kèo, bật camera live',
+  ),
+  KeoIconType.gallery: KeoIconSpec(
+    type: KeoIconType.gallery,
+    prototypeKey: 'gallery',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Tab Album kỷ niệm, mở khoảnh khắc, thông báo ảnh',
+  ),
+  KeoIconType.grid: KeoIconSpec(
+    type: KeoIconType.grid,
+    prototypeKey: 'grid',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Chuyển chế độ xem lưới ảnh trong Lịch sử / Thời gian',
+  ),
+  KeoIconType.bolt: KeoIconSpec(
+    type: KeoIconType.bolt,
+    prototypeKey: 'bolt',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Nút Flash trên giao diện máy ảnh',
+  ),
+  KeoIconType.refresh: KeoIconSpec(
+    type: KeoIconType.refresh,
+    prototypeKey: 'refresh',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Đổi camera trước / sau',
+  ),
+  KeoIconType.eye: KeoIconSpec(
+    type: KeoIconType.eye,
+    prototypeKey: 'eye',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Trạng thái chia sẻ cá nhân (ai được xem ảnh)',
+  ),
+  KeoIconType.download: KeoIconSpec(
+    type: KeoIconType.download,
+    prototypeKey: 'download',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Tải tệp lịch .ics về máy',
+  ),
+  KeoIconType.edit: KeoIconSpec(
+    type: KeoIconType.edit,
+    prototypeKey: 'edit',
+    category: 'Máy ảnh & Ảnh',
+    description: 'Nút soạn tin nhắn mới (FAB trên màn Tin nhắn)',
+  ),
+  KeoIconType.plus: KeoIconSpec(
+    type: KeoIconType.plus,
+    prototypeKey: 'plus',
+    category: 'Kèo & Lịch trình',
+    description: 'Tạo kèo mới, thêm ý tưởng, góp giờ, thêm chi tiêu, thêm lưu ý',
+  ),
+  KeoIconType.users: KeoIconSpec(
+    type: KeoIconType.users,
+    prototypeKey: 'users',
+    category: 'Kèo & Lịch trình',
+    description: 'Pill bạn bè, số thành viên kèo, tab Thành viên',
+  ),
+  KeoIconType.pin: KeoIconSpec(
+    type: KeoIconType.pin,
+    prototypeKey: 'pin',
+    category: 'Kèo & Lịch trình',
+    description: 'Địa điểm kèo trên RoomCard và RoomHero',
+  ),
+  KeoIconType.wallet: KeoIconSpec(
+    type: KeoIconType.wallet,
+    prototypeKey: 'wallet',
+    category: 'Kèo & Lịch trình',
+    description: 'Tab Chia tiền, chi phí dự kiến, dòng khoản chi',
+  ),
+  KeoIconType.link: KeoIconSpec(
+    type: KeoIconType.link,
+    prototypeKey: 'link',
+    category: 'Kèo & Lịch trình',
+    description: 'Mời bạn vào kèo, tham gia bằng mã mời',
+  ),
+  KeoIconType.car: KeoIconSpec(
+    type: KeoIconType.car,
+    prototypeKey: 'car',
+    category: 'Kèo & Lịch trình',
+    description: 'Đăng ký phương tiện & số chỗ đi cùng',
+  ),
+  KeoIconType.check: KeoIconSpec(
+    type: KeoIconType.check,
+    prototypeKey: 'check',
+    category: 'Kèo & Lịch trình',
+    description: 'Hoàn thành chặng lịch, đã chọn vào lịch, đã gửi ảnh',
+  ),
+  KeoIconType.heart: KeoIconSpec(
+    type: KeoIconType.heart,
+    prototypeKey: 'heart',
+    category: 'Kèo & Lịch trình',
+    description: 'Nút "Mình cũng muốn" trên thẻ ý tưởng',
+  ),
+  KeoIconType.star: KeoIconSpec(
+    type: KeoIconType.star,
+    prototypeKey: 'star',
+    category: 'Kèo & Lịch trình',
+    description: 'Huy hiệu chủ phòng trong danh sách thành viên',
+  ),
+  KeoIconType.leaf: KeoIconSpec(
+    type: KeoIconType.leaf,
+    prototypeKey: 'leaf',
+    category: 'Kèo & Lịch trình',
+    description: 'Trang trí EmptyState, RoomHero và icon fallback',
+  ),
+  KeoIconType.chat: KeoIconSpec(
+    type: KeoIconType.chat,
+    prototypeKey: 'chat',
+    category: 'Tương tác & Chat',
+    description: 'Tab Tin nhắn, trả lời riêng theo ảnh, thông báo tin nhắn',
+  ),
+  KeoIconType.send: KeoIconSpec(
+    type: KeoIconType.send,
+    prototypeKey: 'send',
+    category: 'Tương tác & Chat',
+    description: 'Gửi ảnh, gửi bình luận, gửi tin nhắn',
+  ),
+  KeoIconType.more: KeoIconSpec(
+    type: KeoIconType.more,
+    prototypeKey: 'more',
+    category: 'Tương tác & Chat',
+    description: 'Menu tùy chọn ảnh, thành viên, quản lý người dùng',
+  ),
+  KeoIconType.trash: KeoIconSpec(
+    type: KeoIconType.trash,
+    prototypeKey: 'trash',
+    category: 'Tương tác & Chat',
+    description: 'Xóa ý tưởng hoặc xóa bình luận',
+  ),
+  KeoIconType.flag: KeoIconSpec(
+    type: KeoIconType.flag,
+    prototypeKey: 'flag',
+    category: 'Tương tác & Chat',
+    description: 'Báo cáo ảnh trong chi tiết ảnh',
+  ),
+  KeoIconType.bell: KeoIconSpec(
+    type: KeoIconType.bell,
+    prototypeKey: 'bell',
+    category: 'Tương tác & Chat',
+    description: 'Nút thông báo trên thanh tiêu đề chính',
+  ),
+  KeoIconType.close: KeoIconSpec(
+    type: KeoIconType.close,
+    prototypeKey: 'close',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Đóng modal/sheet, chụp lại, bỏ ảnh tham chiếu',
+  ),
+  KeoIconType.settings: KeoIconSpec(
+    type: KeoIconType.settings,
+    prototypeKey: 'settings',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Thiết lập album sau kết thúc, chọn nơi đăng ảnh',
+  ),
+  KeoIconType.lock: KeoIconSpec(
+    type: KeoIconType.lock,
+    prototypeKey: 'lock',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Kèo chỉ đọc, album đã đóng, riêng tư "Chỉ mình tôi"',
+  ),
+  KeoIconType.sun: KeoIconSpec(
+    type: KeoIconType.sun,
+    prototypeKey: 'sun',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Trạng thái kèo đang mở hoạt động, thanh trạng thái preview',
+  ),
+  KeoIconType.logout: KeoIconSpec(
+    type: KeoIconType.logout,
+    prototypeKey: 'logout',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Dự phòng trong svgPaths — Đăng xuất tài khoản',
+  ),
+  KeoIconType.info: KeoIconSpec(
+    type: KeoIconType.info,
+    prototypeKey: 'info',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Dự phòng trong svgPaths — Thông báo thông tin / lỗi',
+  ),
+  KeoIconType.cloud: KeoIconSpec(
+    type: KeoIconType.cloud,
+    prototypeKey: 'cloud',
+    category: 'Hệ thống & Trạng thái',
+    description: 'Dự phòng trong svgPaths — Trạng thái offline / mất mạng',
+  ),
+};
 
 class KeoIcon extends StatelessWidget {
   const KeoIcon(
@@ -63,12 +390,8 @@ class KeoIcon extends StatelessWidget {
     final resolvedSize = size ?? Dimens.d20.responsive();
     final resolvedColor =
         color ?? IconTheme.of(context).color ?? AppColors.of(context).primaryTextColor;
-    final path = _svgPaths[type] ?? _svgPaths[KeoIconType.leaf]!;
-    final svg =
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">$path</svg>';
 
-    return SvgPicture.string(
-      svg,
+    return type.asset.svg(
       width: resolvedSize,
       height: resolvedSize,
       colorFilter: ColorFilter.mode(resolvedColor, BlendMode.srcIn),
@@ -76,63 +399,4 @@ class KeoIcon extends StatelessWidget {
       excludeFromSemantics: semanticLabel == null,
     );
   }
-
-  static const Map<KeoIconType, String> _svgPaths = {
-    KeoIconType.home: '<path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/>',
-    KeoIconType.camera:
-        '<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
-    KeoIconType.rooms:
-        '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/>',
-    KeoIconType.gallery:
-        '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m3 16 6-6 5 5 3-3 4 4"/><circle cx="16" cy="8" r="1"/>',
-    KeoIconType.chat:
-        '<path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 1 1 17-5Z"/><path d="M8 10h8m-8 4h5"/>',
-    KeoIconType.bell: '<path d="M5 16h14l-2-4V8a5 5 0 0 0-10 0v4Zm5 4h4"/>',
-    KeoIconType.plus: '<path d="M12 5v14M5 12h14"/>',
-    KeoIconType.arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
-    KeoIconType.back: '<path d="M19 12H5m5-5-5 5 5 5"/>',
-    KeoIconType.close: '<path d="m6 6 12 12M6 18 18 6"/>',
-    KeoIconType.check: '<path d="m5 12 4 4L19 6"/>',
-    KeoIconType.users:
-        '<circle cx="9" cy="7" r="3"/><path d="M2 21v-4a7 7 0 0 1 14 0v4m1-17a3 3 0 0 1 0 6m2 4a6 6 0 0 1 3 5"/>',
-    KeoIconType.lock:
-        '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
-    KeoIconType.heart: '<path d="m12 21-8-8C-3 5 7-1 12 7c5-8 15-2 8 6Z"/>',
-    KeoIconType.clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
-    KeoIconType.pin:
-        '<path d="M19 9c0 6-7 12-7 12S5 15 5 9a7 7 0 0 1 14 0Z"/><circle cx="12" cy="9" r="2"/>',
-    KeoIconType.wallet:
-        '<path d="M4 6h15v15H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13v2m-2 6h7v5h-7Z"/>',
-    KeoIconType.settings:
-        '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#000000"/><circle cx="15" cy="12" r="2" fill="#000000"/><circle cx="8" cy="18" r="2" fill="#000000"/>',
-    KeoIconType.more:
-        '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-    KeoIconType.leaf: '<path d="M20 3c1 12-5 20-13 15C0 13 7 2 20 3ZM4 21 16 7"/>',
-    KeoIconType.up: '<path d="m6 15 6-6 6 6"/>',
-    KeoIconType.down: '<path d="m6 9 6 6 6-6"/>',
-    KeoIconType.trash:
-        '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M9 10v7m6-7v7"/>',
-    KeoIconType.send: '<path d="m3 3 19 8-9 3-3 8L3 3Zm0 0 10 11"/>',
-    KeoIconType.logout: '<path d="M10 4H4v16h6m4-13 5 5-5 5M8 12h12"/>',
-    KeoIconType.refresh: '<path d="M20 8a9 9 0 1 0 1 8m-1-8V3m0 5h-5"/>',
-    KeoIconType.sun:
-        '<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
-    KeoIconType.flag: '<path d="M5 22V3m0 0c5-5 9 5 15 0v11c-6 5-10-5-15 0"/>',
-    KeoIconType.link:
-        '<path d="m10 14 4-4M8 16l-2 2a4 4 0 0 1-6-6l6-6a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1 6 6l-6 6a4 4 0 0 1-6 0" transform="translate(2 0) scale(.83 1)"/>',
-    KeoIconType.car:
-        '<path d="m4 10 2-6h12l2 6M3 10h18v9H3Zm2 9v2m14-2v2M6 14h2m8 0h2"/>',
-    KeoIconType.info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
-    KeoIconType.eye:
-        '<path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-    KeoIconType.download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
-    KeoIconType.star:
-        '<path d="m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>',
-    KeoIconType.bolt: '<path d="m13 2-9 12h7l-1 8 10-13h-8Z"/>',
-    KeoIconType.grid:
-        '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
-    KeoIconType.edit: '<path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14Z"/>',
-    KeoIconType.cloud:
-        '<path d="M6 18a5 5 0 1 1 1-10 6 6 0 0 1 12 3 4 4 0 0 1-1 7ZM3 3l18 18"/>',
-  };
 }

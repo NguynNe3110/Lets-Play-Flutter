@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
+import '../../common_view/floating_bottom_nav.dart';
 
 import '../../app.dart';
 import 'bloc/main.dart';
@@ -15,40 +16,46 @@ class MainPage extends StatefulWidget {
   }
 }
 
-class _MainPageState extends BasePageState<MainPage, MainBloc> {
-  final _bottomBarKey = GlobalKey();
 
+class _MainPageState extends BasePageState<MainPage, MainBloc> {
   @override
   Widget buildPage(BuildContext context) {
-    return AutoTabsScaffold(
-      routes: (navigator as AppNavigatorImpl).tabRoutes,
-      bottomNavigationBuilder: (_, tabsRouter) {
-        (navigator as AppNavigatorImpl).tabsRouter = tabsRouter;
+    final appNavigator = navigator as AppNavigatorImpl;
 
-        return BottomNavigationBar(
-          key: _bottomBarKey,
+    return AutoTabsScaffold(
+      routes: appNavigator.tabRoutes,
+      extendBody: true,
+      bottomNavigationBuilder: (context, tabsRouter) {
+        appNavigator.tabsRouter = tabsRouter;
+
+        return FloatingBottomNav(
+          items: const [
+            KeoNavItemData(
+              label: 'Home',
+              icon: KeoIconType.home,
+            ),
+            KeoNavItemData(
+              label: 'Kèo',
+              icon: KeoIconType.rooms,
+            ),
+            KeoNavItemData(
+              label: 'Tin nhắn',
+              icon: KeoIconType.chat,
+            ),
+            KeoNavItemData(
+              label: 'Thời gian',
+              icon: KeoIconType.clock,
+            ),
+          ],
           currentIndex: tabsRouter.activeIndex,
           onTap: (index) {
             if (index == tabsRouter.activeIndex) {
-              (navigator as AppNavigatorImpl).popUntilRootOfCurrentBottomTab();
+              appNavigator.popUntilRootOfCurrentBottomTab();
+              return;
             }
+
             tabsRouter.setActiveIndex(index);
           },
-          showSelectedLabels: true,
-          showUnselectedLabels: true,
-          // unselectedItemColor: AppColors.current.primaryColor,
-          // selectedItemColor: AppColors.current.primaryColor,
-          type: BottomNavigationBarType.fixed,
-          // backgroundColor: AppColors.current.primaryColor,
-          items: BottomTab.values
-              .map(
-                (tab) => BottomNavigationBarItem(
-                  label: tab.title,
-                  icon: tab.icon,
-                  activeIcon: tab.activeIcon,
-                ),
-              )
-              .toList(),
         );
       },
     );
