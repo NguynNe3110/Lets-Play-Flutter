@@ -14,6 +14,9 @@ Future<T?> showKeoBottomSheet<T>({
 
   return showModalBottomSheet<T>(
     context: context,
+    // Tab navigators sit underneath the main bottom navigation.
+    useRootNavigator: true,
+    useSafeArea: true,
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
     barrierColor: colors.scrimColor,
@@ -49,6 +52,7 @@ class KeoBottomSheet extends StatelessWidget {
     AppDimen.of(context);
     final colors = AppColors.of(context);
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final topRadius = Radius.circular(Dimens.d30.responsive());
 
     return SafeArea(
@@ -125,7 +129,7 @@ class KeoBottomSheet extends StatelessWidget {
                       Dimens.d20.responsive(),
                       Dimens.d4.responsive(),
                       Dimens.d20.responsive(),
-                      Dimens.d24.responsive() + viewInsetsBottom,
+                      Dimens.d24.responsive() + bottomPadding + viewInsetsBottom,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

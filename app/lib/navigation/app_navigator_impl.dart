@@ -129,7 +129,8 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
       logD('pop with result = $result, useRootNav = $useRootNavigator');
     }
 
-    return useRootNavigator
+    // A root modal must close before any page underneath it in the active tab.
+    return useRootNavigator || _appRouter.hasPagelessTopRoute
         ? _appRouter.maybePop<T>(result)
         : _currentTabRouterOrRootRouter.maybePop<T>(result);
   }
@@ -285,7 +286,7 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
   Future<T?> showModalBottomSheet<T extends Object?>(
     AppPopupInfo appPopupInfo, {
     bool isScrollControlled = false,
-    bool useRootNavigator = false,
+    bool useRootNavigator = true,
     bool isDismissible = true,
     bool enableDrag = true,
     m.Color barrierColor = m.Colors.black54,
@@ -297,7 +298,11 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
 
     return m.showModalBottomSheet<T>(
       context: useRootNavigator ? _rootRouterContext : _currentTabContextOrRootContext,
-      builder: (_) => _appPopupInfoMapper.map(appPopupInfo, this),
+      builder: (_) => m.SafeArea(
+        top: false,
+        child: _appPopupInfoMapper.map(appPopupInfo, this),
+      ),
+      useSafeArea: true,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       useRootNavigator: useRootNavigator,

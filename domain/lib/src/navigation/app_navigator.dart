@@ -66,7 +66,7 @@ abstract class AppNavigator {
   Future<T?> showModalBottomSheet<T extends Object?>(
     AppPopupInfo appPopupInfo, {
     bool isScrollControlled = false,
-    bool useRootNavigator = false,
+    bool useRootNavigator = true,
     bool isDismissible = true,
     bool enableDrag = true,
     Color barrierColor = Colors.black54,
