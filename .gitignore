@@ -71,3 +71,5 @@ env/
 .fvm/
 *.mdb
 pubspec_overrides.yaml
+
+/docs/

@@ -1,4 +1,3 @@
-// ignore_for_file: avoid_hard_coded_colors
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -13,11 +12,13 @@ class CircleShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
     return Container(
       width: diameter ?? Dimens.d32.responsive(),
       height: diameter ?? Dimens.d32.responsive(),
-      decoration: const BoxDecoration(
-        color: Colors.black,
+      decoration: BoxDecoration(
+        color: colors.paleGreenColor,
         shape: BoxShape.circle,
       ),
     );

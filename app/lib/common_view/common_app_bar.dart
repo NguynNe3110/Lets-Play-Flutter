@@ -2,7 +2,6 @@ import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:shared/shared.dart';
 
 import '../app.dart';
 
@@ -37,7 +36,7 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.systemOverlayStyle,
     this.leadingIconColor,
   }) : preferredSize = Size.fromHeight(
-          height ?? Dimens.d56.responsive(),
+          height ?? Dimens.d60.responsive(),
         );
 
   final String? text;
@@ -73,6 +72,10 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final showLeading =
+        leadingIcon != LeadingIcon.hambuger && leadingIcon != LeadingIcon.none;
+
     return AppBar(
       toolbarHeight: preferredSize.height,
       automaticallyImplyLeading: automaticallyImplyLeading,
@@ -80,8 +83,9 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: bottom,
       shadowColor: shadowColor,
       shape: shape,
-      backgroundColor: backgroundColor,
-      foregroundColor: foregroundColor,
+      backgroundColor: backgroundColor ?? colors.backgroundColor,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: foregroundColor ?? colors.primaryTextColor,
       iconTheme: iconTheme,
       actionsIconTheme: actionsIconTheme,
       primary: primary,
@@ -89,41 +93,45 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: titleSpacing,
       toolbarOpacity: toolbarOpacity,
       bottomOpacity: bottomOpacity,
-      leadingWidth: leadingWidth,
+      leadingWidth: leadingWidth ?? (showLeading ? Dimens.d64.responsive() : null),
       systemOverlayStyle: systemOverlayStyle,
-      leading: leadingIcon == LeadingIcon.hambuger || leadingIcon == LeadingIcon.none
-          ? null
-          : GestureDetector(
-              onTap: onLeadingPressed ?? () => context.read<AppNavigator>().pop(),
+      leading: showLeading
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.only(left: Dimens.d16.responsive()),
-                child: _buildIcon(
-                  leadingIcon == LeadingIcon.close
-                      ? Assets.images.iconClose
-                      : Assets.images.iconBack,
+                padding: EdgeInsets.only(left: Dimens.d12.responsive()),
+                child: AppIconButton(
+                  icon: leadingIcon == LeadingIcon.close
+                      ? KeoIconType.close
+                      : KeoIconType.back,
+                  tooltip: leadingIcon == LeadingIcon.close ? 'Đóng' : 'Quay lại',
+                  variant: AppIconButtonVariant.pale,
+                  size: Dimens.d44.responsive(),
+                  onPressed:
+                      onLeadingPressed ?? () => context.read<AppNavigator>().pop(),
                 ),
               ),
-            ),
-      centerTitle: centerTitle,
+            )
+          : null,
+      centerTitle: centerTitle ?? true,
       title: GestureDetector(
         onTap: onTitlePressed,
         behavior: HitTestBehavior.translucent,
         child: titleType == AppBarTitle.text
-            ? Text(text ?? '', style: titleTextStyle)
+            ? Text(
+                text ?? '',
+                style: titleTextStyle ??
+                    AppTextStyles.h2(color: colors.primaryTextColor),
+              )
             : titleType == AppBarTitle.logo
-                ? _buildIcon(Assets.images.logo)
+                ? Assets.images.logo.svg(
+                    width: Dimens.d24.responsive(),
+                    height: Dimens.d24.responsive(),
+                  )
                 : null,
       ),
       actions: actions,
-      elevation: elevation,
-    );
-  }
-
-  Widget _buildIcon(SvgGenImage svg) {
-    return svg.svg(
-      colorFilter: leadingIconColor?.let((it) => ColorFilter.mode(it, BlendMode.srcIn)),
-      width: Dimens.d24.responsive(),
-      height: Dimens.d24.responsive(),
+      elevation: elevation ?? 0,
+      scrolledUnderElevation: 0,
     );
   }
 }

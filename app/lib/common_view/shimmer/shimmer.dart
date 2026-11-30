@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app.dart';
+
 class Shimmer extends StatefulWidget {
   const Shimmer({
     this.child,
@@ -7,6 +9,7 @@ class Shimmer extends StatefulWidget {
   });
 
   final Widget? child;
+
   static _ShimmerState? of(BuildContext context) {
     return context.findAncestorStateOfType<_ShimmerState>();
   }
@@ -18,33 +21,31 @@ class Shimmer extends StatefulWidget {
 class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   late AnimationController _shimmerController;
 
-  static const _shimmerGradient = LinearGradient(
-    colors: [
-      Color(0xFFEBEBF4),
-      Color(0xFFF4F4F4),
-      Color(0xFFEBEBF4),
-    ],
-    stops: [
-      0.1,
-      0.3,
-      0.4,
-    ],
-    begin: Alignment(-1.0, -0.3),
-    end: Alignment(1.0, 0.3),
-    tileMode: TileMode.clamp,
-  );
+  LinearGradient get gradient {
+    final colors = AppColors.of(context);
 
-  LinearGradient get gradient => LinearGradient(
-        colors: _shimmerGradient.colors,
-        stops: _shimmerGradient.stops,
-        begin: _shimmerGradient.begin,
-        end: _shimmerGradient.end,
-        transform: _SlidingGradientTransform(slidePercent: _shimmerController.value),
-      );
+    return LinearGradient(
+      colors: [
+        colors.paleGreenColor,
+        colors.paperColor,
+        colors.subtleBorderColor,
+      ],
+      stops: const [
+        0.1,
+        0.3,
+        0.4,
+      ],
+      begin: const Alignment(-1.0, -0.3),
+      end: const Alignment(1.0, 0.3),
+      tileMode: TileMode.clamp,
+      transform: _SlidingGradientTransform(slidePercent: _shimmerController.value),
+    );
+  }
 
   bool get isSized => (context.findRenderObject() as RenderBox).hasSize;
 
   Size get size => (context.findRenderObject() as RenderBox).size;
+
   Listenable get shimmerChanges => _shimmerController;
 
   @override

@@ -42,7 +42,7 @@ dev_dependencies:
   flutter_gen_runner: 5.14.0
   flutter_launcher_icons: 0.13.1
   flutter_lints: 3.0.1
-  flutter_native_splash: 2.3.11
+  flutter_native_splash: 2.4.8
   flutter_test:
     sdk: flutter
   freezed: 3.2.3
@@ -74,14 +74,18 @@ flutter_gen:
 flutter:
   uses-material-design: true
   generate: false
+  default-flavor: develop
   assets:
     - assets/images/
-#  fonts:
-#    - family: Muli
-#      fonts:
-#        - asset: assets/fonts/Muli-Bold.ttf
-#          weight: 900
-#        - asset: assets/fonts/Muli-SemiBold.ttf
-#          weight: 700
-#        - asset: assets/fonts/Muli-Regular.ttf
-#          weight: 400
+  # Be Vietnam Pro: weights used by the product typography.
+  fonts:
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/be_vietnam_pro_regular.ttf
+          weight: 400
+        - asset: assets/fonts/be_vietnam_pro_medium.ttf
+          weight: 500
+        - asset: assets/fonts/be_vietnam_pro_semi_bold.ttf
+          weight: 600
+        - asset: assets/fonts/be_vietnam_pro_bold.ttf
+          weight: 700

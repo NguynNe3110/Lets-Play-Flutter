@@ -43,6 +43,7 @@ class AppRouter extends RootStackRouter {
               AutoRoute(page: MyPageRoute.page, initial: true),
             ],
           ),
+          AutoRoute(page: RoomPreviewRoute.page),
         ]),
       ];
 }

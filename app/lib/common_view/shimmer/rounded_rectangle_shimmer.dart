@@ -1,4 +1,3 @@
-// ignore_for_file: avoid_hard_coded_colors
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -15,12 +14,14 @@ class RounedRectangleShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
     return Container(
       width: width,
       height: height ?? Dimens.d16.responsive(),
       decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.circular(Dimens.d8.responsive()),
+        color: colors.paleGreenColor,
+        borderRadius: BorderRadius.circular(Dimens.d14.responsive()),
       ),
     );
   }
