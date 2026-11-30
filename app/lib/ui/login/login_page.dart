@@ -1,95 +1,74 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:resources/resources.dart';
+import 'package:flutter/services.dart';
 
 import '../../app.dart';
 import 'bloc/login.dart';
+import 'login_content.dart';
 
 @RoutePage()
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
   @override
-  State<StatefulWidget> createState() {
-    return _LoginPageState();
-  }
+  State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends BasePageState<LoginPage, LoginBloc> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _scrollController = ScrollController();
+
   @override
-  Widget buildPage(BuildContext context) {
-    return CommonScaffold(
-      hideKeyboardWhenTouchOutside: true,
-      appBar: CommonAppBar(
-        leadingIcon: navigator.canPopSelfOrChildren ? LeadingIcon.close : LeadingIcon.none,
-        leadingIconColor: AppColors.current.secondaryColor,
-        titleType: AppBarTitle.text,
-        centerTitle: true,
-        text: S.current.login,
-        backgroundColor: AppColors.current.primaryColor,
-        titleTextStyle: AppTextStyles.s14w400Primary(),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(Dimens.d16.responsive()),
-          child: Column(
-            children: [
-              AppTextField(
-                title: S.current.email,
-                hintText: S.current.email,
-                onChanged: (email) => bloc.add(EmailTextFieldChanged(email: email)),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              SizedBox(height: Dimens.d24.responsive()),
-              AppTextField(
-                title: S.current.password,
-                hintText: S.current.password,
-                onChanged: (pass) => bloc.add(PasswordTextFieldChanged(password: pass)),
-                keyboardType: TextInputType.visiblePassword,
-              ),
-              SizedBox(height: Dimens.d15.responsive()),
-              BlocBuilder<LoginBloc, LoginState>(
-                buildWhen: (previous, current) => previous.onPageError != current.onPageError,
-                builder: (_, state) => Text(
-                  state.onPageError,
-                  style: AppTextStyles.s14w400Secondary(),
-                ),
-              ),
-              BlocBuilder<LoginBloc, LoginState>(
-                buildWhen: (previous, current) =>
-                    previous.isLoginButtonEnabled != current.isLoginButtonEnabled,
-                builder: (context, state) {
-                  return ElevatedButton(
-                    onPressed: state.isLoginButtonEnabled
-                        ? () => bloc.add(const LoginButtonPressed())
-                        : null,
-                    style: ButtonStyle(
-                      backgroundColor: MaterialStateProperty.all(AppColors.current.primaryColor
-                          .withOpacity(state.isLoginButtonEnabled ? 1 : 0.5)),
-                    ),
-                    child: Text(
-                      S.current.login,
-                      style: AppTextStyles.s14w400Primary(),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: Dimens.d15.responsive()),
-              ElevatedButton(
-                onPressed: () => bloc.add(const FakeLoginButtonPressed()),
-                style: ButtonStyle(
-                  backgroundColor: MaterialStateProperty.all(AppColors.current.primaryColor),
-                ),
-                child: Text(
-                  S.current.fakeLogin,
-                  style: AppTextStyles.s14w400Primary(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nameController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget buildPageListeners({required Widget child}) => BlocListener<LoginBloc, LoginState>(
+    listenWhen: (previous, current) =>
+        (!previous.didAuthenticate && current.didAuthenticate) ||
+        previous.isRegistering != current.isRegistering,
+    listener: (context, state) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      if (state.didAuthenticate) {
+        TextInput.finishAutofillContext(shouldSave: !state.isGoogleSigningIn);
+      } else if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    },
+    child: child,
+  );
+
+  @override
+  Widget buildPage(BuildContext context) => MediaQuery.fromView(
+    view: View.of(context),
+    child: CommonScaffold(
+    hideKeyboardWhenTouchOutside: true,
+    body: BlocBuilder<LoginBloc, LoginState>(
+      builder: (context, state) => LoginContent(
+        state: state,
+        scrollController: _scrollController,
+        emailController: _emailController,
+        passwordController: _passwordController,
+        nameController: _nameController,
+        onEmailChanged: (value) => bloc.add(EmailTextFieldChanged(email: value)),
+        onPasswordChanged: (value) => bloc.add(PasswordTextFieldChanged(password: value)),
+        onNameChanged: (value) => bloc.add(DisplayNameTextFieldChanged(displayName: value)),
+        onTogglePassword: () => bloc.add(const EyeIconPressed()),
+        onSubmit: () => bloc.add(const LoginButtonPressed()),
+        onGoogle: () => bloc.add(const GoogleLoginButtonPressed()),
+        onToggleMode: () => bloc.add(const RegistrationModeChanged()),
+        onGuest: () => bloc.add(const ContinueAsGuestPressed()),
+        onClose: navigator.canPopSelfOrChildren ? () => navigator.pop() : null,
+      ),
+    ),
+    ),
+  );
 }

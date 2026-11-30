@@ -13,7 +13,7 @@ class RepositoryImpl implements Repository {
     this._preferenceUserDataMapper,
     this._userDataMapper,
     this._languageCodeDataMapper,
-    this._genderDataMapper,
+    this._accountAuthService,
     this._localUserDataMapper,
   );
 
@@ -23,7 +23,7 @@ class RepositoryImpl implements Repository {
   final PreferenceUserDataMapper _preferenceUserDataMapper;
   final ApiUserDataMapper _userDataMapper;
   final LanguageCodeDataMapper _languageCodeDataMapper;
-  final GenderDataMapper _genderDataMapper;
+  final AccountAuthService _accountAuthService;
   final LocalUserDataMapper _localUserDataMapper;
 
   @override
@@ -61,22 +61,36 @@ class RepositoryImpl implements Repository {
     required String email,
     required String password,
   }) async {
-    final response = await _appApiService.login(email: email, password: password);
-    await Future.wait([
-      saveAccessToken(response?.data?.accessToken ?? ''),
-      saveUserPreference(
-        User(
-          id: response?.data?.id ?? -1,
-          email: response?.data?.email ?? '',
-        ),
-      ),
-    ]);
+    await _saveAccountSession(await _accountAuthService.login(email: email, password: password));
+  }
+
+  @override
+  Future<bool> loginWithGoogle() async {
+    final session = await _accountAuthService.loginWithGoogle();
+    if (session == null) {
+      return false;
+    }
+    await _saveAccountSession(session);
+    return true;
+  }
+
+  Future<void> _saveAccountSession(AccountSession session) async {
+    await _appPreferences.saveAccountSession(
+      accessToken: session.accessToken,
+      expiresAt: session.expiresAt!,
+    );
+    await saveUserPreference(User(email: session.account.email));
+    await _appPreferences.saveIsFirsLaunchApp(false);
   }
 
   @override
   Future<void> logout() async {
-    await _appApiService.logout();
-    await _appPreferences.clearCurrentUserData();
+    final token = await _appPreferences.accessToken;
+    try {
+      await _accountAuthService.logout(token);
+    } finally {
+      await _appPreferences.clearCurrentUserData();
+    }
   }
 
   @override
@@ -102,21 +116,11 @@ class RepositoryImpl implements Repository {
     required String password,
     required Gender gender,
   }) async {
-    final response = await _appApiService.register(
-      username: username,
+    await _saveAccountSession(await _accountAuthService.register(
+      displayName: username,
       email: email,
       password: password,
-      gender: _genderDataMapper.mapToData(gender),
-    );
-    await Future.wait([
-      saveAccessToken(response?.data?.accessToken ?? ''),
-      saveUserPreference(
-        User(
-          id: response?.data?.id ?? -1,
-          email: response?.data?.email ?? '',
-        ),
-      ),
-    ]);
+    ));
   }
 
   @override

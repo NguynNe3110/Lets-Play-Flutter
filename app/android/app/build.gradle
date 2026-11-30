@@ -91,7 +91,7 @@ android {
             versionName = "1.0.1"
             applicationId "jp.flutter.app.dev"
             manifestPlaceholders["host"] = "dev.chatwork.com"
-            manifestPlaceholders["applicationName"] = "Develop"
+            manifestPlaceholders["applicationName"] = "Kèo Dev"
             // manifestPlaceholders["apiKey"] = dartEnvironmentVariables.API_KEY
             // manifestPlaceholders["apiSecret"] = dartEnvironmentVariables.API_SECRET
             // buildConfigField "String", "API_KEY", "\"${dartEnvironmentVariables.API_KEY}\""
@@ -104,7 +104,7 @@ android {
             versionName = "1.0.1"
             applicationId "jp.flutter.app.qa"
             manifestPlaceholders["host"] = "dev.chatwork.com"
-            manifestPlaceholders["applicationName"] = "Qa"
+            manifestPlaceholders["applicationName"] = "Kèo QA"
             // manifestPlaceholders["apiKey"] = dartEnvironmentVariables.API_KEY
             // manifestPlaceholders["apiSecret"] = dartEnvironmentVariables.API_SECRET
             // buildConfigField "String", "API_KEY", "\"${dartEnvironmentVariables.API_KEY}\""
@@ -117,7 +117,7 @@ android {
             versionName = "1.0.3"
             applicationId "jp.flutter.app.stg"
             manifestPlaceholders["host"] = "stg.facebook.com"
-            manifestPlaceholders["applicationName"] = "Staging"
+            manifestPlaceholders["applicationName"] = "Kèo Staging"
             // manifestPlaceholders["apiKey"] = dartEnvironmentVariables.API_KEY
             // manifestPlaceholders["apiSecret"] = dartEnvironmentVariables.API_SECRET
             // buildConfigField(
@@ -138,7 +138,7 @@ android {
             versionName = "1.0.0"
             applicationId "jp.flutter.app"
             manifestPlaceholders["host"] = "chatwork.com"
-            manifestPlaceholders["applicationName"] = "Production"
+            manifestPlaceholders["applicationName"] = "Kèo"
             // manifestPlaceholders["apiKey"] = dartEnvironmentVariables.API_KEY
             // manifestPlaceholders["apiSecret"] = dartEnvironmentVariables.API_SECRET
             // buildConfigField(

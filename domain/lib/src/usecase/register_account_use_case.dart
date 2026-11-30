@@ -1,7 +1,9 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 
-import '../../../domain.dart';
+import 'package:shared/shared.dart';
+
+import '../../domain.dart';
 
 part 'register_account_use_case.freezed.dart';
 
@@ -15,9 +17,18 @@ class RegisterAccountUseCase
   @protected
   @override
   Future<RegisterAccountOutput> buildUseCase(RegisterAccountInput input) async {
+    if (!ValidationUtils.isValidEmail(input.email) || input.email.trim().length > 254) {
+      throw const ValidationException(ValidationExceptionKind.invalidEmail);
+    }
+    if (input.password.length < 8 || input.password.length > 72) {
+      throw const ValidationException(ValidationExceptionKind.invalidPassword);
+    }
+    if (input.username.trim().isEmpty || input.username.trim().length > 60) {
+      throw const ValidationException(ValidationExceptionKind.invalidUserName);
+    }
     await _repository.register(
-      email: input.email,
-      username: input.username,
+      email: input.email.trim(),
+      username: input.username.trim(),
       password: input.password,
       gender: input.gender,
     );
@@ -26,9 +37,12 @@ class RegisterAccountUseCase
   }
 }
 
-@freezed
+@Freezed(toStringOverride: false)
 abstract class RegisterAccountInput extends BaseInput with _$RegisterAccountInput {
   const RegisterAccountInput._();
+
+  @override
+  String toString() => 'RegisterAccountInput(credentials: [redacted])';
 
   const factory RegisterAccountInput({
     required String username,

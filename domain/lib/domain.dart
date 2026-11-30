@@ -57,6 +57,7 @@ export 'src/usecase/get_initial_app_data_use_case.dart';
 export 'src/usecase/get_initial_home_data_use_case.dart';
 export 'src/usecase/get_users_use_case.dart';
 export 'src/usecase/is_logged_in_use_case.dart';
+export 'src/usecase/google_login_use_case.dart';
 export 'src/usecase/letplay/album/add_album_comment_use_case.dart';
 export 'src/usecase/letplay/album/delete_album_comment_use_case.dart';
 export 'src/usecase/letplay/album/get_album_comments_use_case.dart';

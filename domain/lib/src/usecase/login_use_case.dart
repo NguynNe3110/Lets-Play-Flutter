@@ -15,23 +15,26 @@ class LoginUseCase extends BaseFutureUseCase<LoginInput, LoginOutput> {
   @protected
   @override
   Future<LoginOutput> buildUseCase(LoginInput input) async {
-    if (!ValidationUtils.isValidEmail(input.email)) {
+    if (input.email.trim().length > 254 || !ValidationUtils.isValidEmail(input.email)) {
       throw const ValidationException(ValidationExceptionKind.invalidEmail);
     }
 
-    if (!ValidationUtils.isValidPassword(input.password)) {
+    if (!ValidationUtils.isValidPassword(input.password) || input.password.length > 72) {
       throw const ValidationException(ValidationExceptionKind.invalidPassword);
     }
 
-    await _repository.login(email: input.email, password: input.password);
+    await _repository.login(email: input.email.trim(), password: input.password);
 
     return const LoginOutput();
   }
 }
 
-@freezed
+@Freezed(toStringOverride: false)
 abstract class LoginInput extends BaseInput with _$LoginInput {
   const LoginInput._();
+
+  @override
+  String toString() => 'LoginInput(credentials: [redacted])';
 
   const factory LoginInput({
     required String email,

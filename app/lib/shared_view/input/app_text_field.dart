@@ -26,6 +26,8 @@ class AppTextField extends StatelessWidget {
     this.enabled = true,
     this.autocorrect = true,
     this.enableSuggestions = true,
+    this.autofillHints,
+    this.suffixTooltip,
     super.key,
   });
 
@@ -51,6 +53,8 @@ class AppTextField extends StatelessWidget {
   final bool enabled;
   final bool autocorrect;
   final bool enableSuggestions;
+  final Iterable<String>? autofillHints;
+  final String? suffixTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +66,7 @@ class AppTextField extends StatelessWidget {
     if (suffixKeoIcon != null) {
       resolvedSuffix = IconButton(
         onPressed: onSuffixTap,
+        tooltip: suffixTooltip,
         icon: KeoIcon(
           suffixKeoIcon!,
           size: Dimens.d18.responsive(),
@@ -71,6 +76,7 @@ class AppTextField extends StatelessWidget {
     } else if (suffixIcon != null) {
       resolvedSuffix = IconButton(
         onPressed: onSuffixTap,
+        tooltip: suffixTooltip,
         icon: suffixIcon!.svg(
           width: Dimens.d18.responsive(),
           height: Dimens.d18.responsive(),
@@ -105,6 +111,7 @@ class AppTextField extends StatelessWidget {
           enabled: enabled,
           autocorrect: autocorrect,
           enableSuggestions: enableSuggestions,
+          autofillHints: autofillHints,
           style: AppTextStyles.body(color: colors.primaryTextColor),
           decoration: InputDecoration(
             hintText: hintText,

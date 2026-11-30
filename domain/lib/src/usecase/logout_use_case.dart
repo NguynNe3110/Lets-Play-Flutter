@@ -16,8 +16,11 @@ class LogoutUseCase extends BaseFutureUseCase<LogoutInput, LogoutOutput> {
   @override
   Future<LogoutOutput> buildUseCase(LogoutInput input) async {
     if (_repository.isLoggedIn) {
-      await _repository.clearCurrentUserData();
-      await _navigator.replace(const AppRouteInfo.login());
+      try {
+        await _repository.logout();
+      } finally {
+        await _navigator.replaceAll([const AppRouteInfo.login()]);
+      }
     }
 
     return const LogoutOutput();

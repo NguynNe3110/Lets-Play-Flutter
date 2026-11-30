@@ -14,10 +14,18 @@ class AppPreferences with LogMixin {
   final SharedPreferences _sharedPreference;
   final FlutterSecureStorage _secureStorage;
   bool _hasAccessToken = false;
+  DateTime? _accountSessionExpiresAt;
+  static const _sessionExpiryKey = 'accountSessionExpiresAt';
 
   @PostConstruct(preResolve: true)
   Future<void> init() async {
+    _accountSessionExpiresAt = DateTime.tryParse(
+      _sharedPreference.getString(_sessionExpiryKey) ?? '',
+    );
     _hasAccessToken = (await accessToken).isNotEmpty;
+    if (_accountSessionExpiresAt != null && !_accountSessionExpiresAt!.isAfter(DateTime.now())) {
+      await clearCurrentUserData();
+    }
   }
 
   bool get isDarkMode {
@@ -36,6 +44,9 @@ class AppPreferences with LogMixin {
       _sharedPreference.getBool(SharedPreferenceKeys.isFirstLaunchApp) ?? true;
 
   Future<String> get accessToken {
+    if (_accountSessionExpiresAt != null && !_accountSessionExpiresAt!.isAfter(DateTime.now())) {
+      return Future.value('');
+    }
     return _secureStorage.read(key: SharedPreferenceKeys.accessToken).then((value) => value ?? '');
   }
 
@@ -44,7 +55,8 @@ class AppPreferences with LogMixin {
   }
 
   bool get isLoggedIn {
-    return _hasAccessToken;
+    return _hasAccessToken &&
+        (_accountSessionExpiresAt == null || _accountSessionExpiresAt!.isAfter(DateTime.now()));
   }
 
   PreferenceUserData? get currentUser {
@@ -76,6 +88,30 @@ class AppPreferences with LogMixin {
     _hasAccessToken = token.isNotEmpty;
   }
 
+  Future<void> saveAccountSession({
+    required String accessToken,
+    required DateTime expiresAt,
+  }) async {
+    if (accessToken.isEmpty || !expiresAt.isAfter(DateTime.now())) {
+      throw ArgumentError('A valid account session is required.');
+    }
+    try {
+      await _secureStorage.write(key: SharedPreferenceKeys.accessToken, value: accessToken);
+      final saved = await _sharedPreference.setString(
+        _sessionExpiryKey,
+        expiresAt.toUtc().toIso8601String(),
+      );
+      if (!saved) {
+        throw StateError('Could not save the account session.');
+      }
+      _accountSessionExpiresAt = expiresAt;
+      _hasAccessToken = true;
+    } catch (_) {
+      await clearCurrentUserData();
+      rethrow;
+    }
+  }
+
   Future<void> saveRefreshToken(String token) async {
     await _secureStorage.write(
       key: SharedPreferenceKeys.refreshToken,
@@ -102,6 +138,7 @@ class AppPreferences with LogMixin {
     await Future.wait(
       [
         _sharedPreference.remove(SharedPreferenceKeys.currentUser),
+        _sharedPreference.remove(_sessionExpiryKey),
         _sharedPreference.remove(SharedPreferenceKeys.accessToken),
         _sharedPreference.remove(SharedPreferenceKeys.refreshToken),
         _secureStorage.delete(key: SharedPreferenceKeys.accessToken),
@@ -109,5 +146,6 @@ class AppPreferences with LogMixin {
       ],
     );
     _hasAccessToken = false;
+    _accountSessionExpiresAt = null;
   }
 }

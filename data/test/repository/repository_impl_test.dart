@@ -15,7 +15,7 @@ class MockApiUserDataMapper extends Mock implements ApiUserDataMapper {}
 
 class MockLanguageCodeDataMapper extends Mock implements LanguageCodeDataMapper {}
 
-class MockGenderDataMapper extends Mock implements GenderDataMapper {}
+class MockAccountAuthService extends Mock implements AccountAuthService {}
 
 class MockLocalUserDataMapper extends Mock implements LocalUserDataMapper {}
 
@@ -27,7 +27,7 @@ void main() {
   final _mockPreferenceUserDataMapper = MockPreferenceUserDataMapper();
   final _mockApiUserDataMapper = MockApiUserDataMapper();
   final _mockLanguageCodeDataMapper = MockLanguageCodeDataMapper();
-  final _mockGenderDataMapper = MockGenderDataMapper();
+  final _mockAccountAuthService = MockAccountAuthService();
   final _mockLocalUserDataMapper = MockLocalUserDataMapper();
 
   setUp(() {
@@ -38,7 +38,7 @@ void main() {
       _mockPreferenceUserDataMapper,
       _mockApiUserDataMapper,
       _mockLanguageCodeDataMapper,
-      _mockGenderDataMapper,
+      _mockAccountAuthService,
       _mockLocalUserDataMapper,
     );
   });

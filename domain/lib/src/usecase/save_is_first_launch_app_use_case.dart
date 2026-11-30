@@ -15,7 +15,10 @@ class SaveIsFirstLaunchAppUseCase
   @protected
   @override
   Future<SaveIsFirstLaunchAppOutput> buildUseCase(SaveIsFirstLaunchAppInput input) async {
-    await _repository.saveIsFirstLaunchApp(input.isFirstLaunchApp);
+    final saved = await _repository.saveIsFirstLaunchApp(input.isFirstLaunchApp);
+    if (!saved) {
+      throw StateError('Could not save onboarding completion.');
+    }
 
     return const SaveIsFirstLaunchAppOutput();
   }

@@ -64,6 +64,8 @@ export 'ui/home/home_page.dart';
 export 'ui/inbox/inbox_page.dart';
 export 'ui/item_detail/item_detail_page.dart';
 export 'ui/login/login_page.dart';
+export 'ui/onboarding/onboarding_page.dart';
+export 'shared_view/brand/keo_brand.dart';
 export 'ui/main/main_page.dart';
 export 'ui/my_page/my_page_page.dart';
 export 'ui/notifications/notifications_page.dart';

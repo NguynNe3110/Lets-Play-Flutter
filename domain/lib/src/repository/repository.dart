@@ -18,6 +18,9 @@ abstract class Repository {
     required String password,
   });
 
+  /// Returns false when the user cancels the Google account picker.
+  Future<bool> loginWithGoogle();
+
   Future<void> logout();
 
   Future<void> resetPassword({

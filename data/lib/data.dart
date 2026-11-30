@@ -17,6 +17,8 @@ export 'src/repository/room_proposal_repository_impl.dart';
 export 'src/repository/room_repository_context.dart';
 export 'src/repository/social_repository_impl.dart';
 export 'src/repository/source/api/app_api_service.dart';
+export 'src/repository/source/api/account_auth_service.dart';
+export 'src/repository/source/api/google_identity_service.dart';
 export 'src/repository/source/api/client/auth_app_server_api_client.dart';
 export 'src/repository/source/api/client/base/api_client_default_settings.dart';
 export 'src/repository/source/api/client/base/dio_builder.dart';

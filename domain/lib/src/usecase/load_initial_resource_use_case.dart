@@ -15,7 +15,12 @@ class LoadInitialResourceUseCase
   @protected
   @override
   LoadInitialResourceOutput buildUseCase(LoadInitialResourceInput input) {
-    final initialRoutes = [_repository.isLoggedIn ? InitialAppRoute.main : InitialAppRoute.login];
+    final route = _repository.isLoggedIn
+        ? InitialAppRoute.main
+        : _repository.isFirstLaunchApp
+            ? InitialAppRoute.onboarding
+            : InitialAppRoute.login;
+    final initialRoutes = [route];
 
     return LoadInitialResourceOutput(initialRoutes: initialRoutes);
   }
@@ -33,6 +38,6 @@ abstract class LoadInitialResourceOutput extends BaseOutput with _$LoadInitialRe
   const LoadInitialResourceOutput._();
 
   const factory LoadInitialResourceOutput({
-    @Default([InitialAppRoute.main]) List<InitialAppRoute> initialRoutes,
+    @Default([InitialAppRoute.login]) List<InitialAppRoute> initialRoutes,
   }) = _LoadInitialResourceOutput;
 }
