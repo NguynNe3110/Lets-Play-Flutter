@@ -100,3 +100,13 @@ enum MessageState {
   const MessageState(this.serverValue);
   final String serverValue;
 }
+
+enum PersonalAudienceMode {
+  owner('OWNER'),
+  allFriendsSnapshot('ALL_FRIENDS_SNAPSHOT'),
+  selectedFriends('SELECTED_FRIENDS'),
+  unknown('UNKNOWN');
+
+  const PersonalAudienceMode(this.serverValue);
+  final String serverValue;
+}

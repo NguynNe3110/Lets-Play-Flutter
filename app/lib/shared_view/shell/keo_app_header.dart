@@ -59,8 +59,8 @@ class KeoAppHeader extends StatelessWidget implements PreferredSizeWidget {
       );
     } else if (profileName != null && profileName!.isNotEmpty) {
       trailingSlot = Semantics(
-        button: true,
-        label: 'Tài khoản và bạn bè',
+        button: onProfilePressed != null,
+        label: 'Tài khoản',
         child: InkWell(
           onTap: onProfilePressed,
           customBorder: const CircleBorder(),
@@ -71,6 +71,7 @@ class KeoAppHeader extends StatelessWidget implements PreferredSizeWidget {
               child: AppAvatar(
                 name: profileName!,
                 imageUrl: profileAvatarUrl,
+                backgroundColor: colors.paleGreenColor,
                 size: AppAvatarSize.medium,
                 borderColor: colors.paperColor,
               ),

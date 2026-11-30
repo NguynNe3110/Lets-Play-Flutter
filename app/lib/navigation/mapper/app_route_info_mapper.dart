@@ -12,6 +12,26 @@ class AppRouteInfoMapper extends BaseRouteInfoMapper {
       login: () => const LoginRoute(),
       main: () => const MainRoute(),
       itemDetail: (user) => ItemDetailRoute(user: user),
+      chat: (
+        conversationId,
+        peerUserId,
+        peerDisplayName,
+        peerAvatarUrl,
+        referencePlacement,
+      ) =>
+          ChatRoute(
+        conversationId: conversationId,
+        peerUserId: peerUserId,
+        peerDisplayName: peerDisplayName,
+        peerAvatarUrl: peerAvatarUrl,
+        referencePlacement: referencePlacement,
+      ),
+      roomPreview: (initialInviteCode) =>
+          RoomPreviewRoute(initialInviteCode: initialInviteCode),
+      roomDetail: (roomId, initialTab) =>
+          RoomDetailRoute(roomId: roomId, initialTab: initialTab),
+      notifications: () => const NotificationsRoute(),
+      settings: () => const SettingsRoute(),
     );
   }
 }

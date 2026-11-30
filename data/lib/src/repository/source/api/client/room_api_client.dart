@@ -54,6 +54,53 @@ class RoomApiClient {
     }
   }
 
+  Future<T?> uploadMultipart<T>({
+    required String path,
+    required FormData formData,
+    Map<String, String>? headers,
+    T? Function(Object? json)? decoder,
+  }) async {
+    final Response<Object?> response;
+    try {
+      response = await dio.request<Object?>(
+        path,
+        data: formData,
+        options: Options(
+          method: 'POST',
+          headers: headers,
+          contentType: Headers.multipartFormDataContentType,
+        ),
+      );
+    } catch (error) {
+      throw mapError(error);
+    }
+
+    if (decoder == null) {
+      return null;
+    }
+    try {
+      return decoder(response.data);
+    } catch (_) {
+      throw const RemoteException(kind: RemoteExceptionKind.decodeError);
+    }
+  }
+
+  String resolveMediaUrl(String? rawUrl) {
+    final url = rawUrl?.trim() ?? '';
+    if (url.isEmpty) {
+      return '';
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    final baseUri = Uri.tryParse(dio.options.baseUrl);
+    if (baseUri == null) {
+      return url;
+    }
+
+    return baseUri.resolve(url).toString();
+  }
+
   RemoteException mapError(Object error) {
     if (error is FormatException ||
         (error is DioException && error.error is FormatException)) {

@@ -10,7 +10,12 @@ import 'bloc/room_preview_state.dart';
 
 @RoutePage()
 class RoomPreviewPage extends StatefulWidget {
-  const RoomPreviewPage({super.key});
+  const RoomPreviewPage({
+    this.initialInviteCode,
+    super.key,
+  });
+
+  final String? initialInviteCode;
 
   @override
   State<RoomPreviewPage> createState() {
@@ -19,14 +24,45 @@ class RoomPreviewPage extends StatefulWidget {
 }
 
 class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBloc> {
+  late final TextEditingController _inviteController;
+  late final TextEditingController _displayNameController;
+
+  @override
+  void initState() {
+    super.initState();
+    _inviteController = TextEditingController(text: widget.initialInviteCode ?? '');
+    _displayNameController = TextEditingController(text: RoomPreviewState.defaultDisplayName);
+    bloc.add(RoomPreviewInitiated(initialInviteCode: widget.initialInviteCode));
+  }
+
+  @override
+  void dispose() {
+    _inviteController.dispose();
+    _displayNameController.dispose();
+    super.dispose();
+  }
+
   void _submit() {
-    if (bloc.state.isSubmitting) {
+    if (bloc.state.isSubmitting || bloc.state.isJoining) {
       return;
     }
 
     FocusScope.of(context).unfocus();
 
     bloc.add(const RoomPreviewButtonPressed());
+  }
+
+  @override
+  Widget buildPageListeners({required Widget child}) {
+    return BlocListener<RoomPreviewBloc, RoomPreviewState>(
+      listenWhen: (previous, current) => previous.displayName != current.displayName,
+      listener: (context, state) {
+        if (_displayNameController.text != state.displayName) {
+          _displayNameController.text = state.displayName;
+        }
+      },
+      child: child,
+    );
   }
 
   @override
@@ -46,7 +82,9 @@ class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBl
               child: BlocBuilder<RoomPreviewBloc, RoomPreviewState>(
                 buildWhen: (previous, current) =>
                     previous.isSubmitting != current.isSubmitting ||
+                    previous.isJoining != current.isJoining ||
                     previous.inviteCode != current.inviteCode ||
+                    previous.displayName != current.displayName ||
                     previous.onPageError != current.onPageError ||
                     previous.roomPreview != current.roomPreview,
                 builder: (context, state) {
@@ -62,8 +100,9 @@ class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBl
                       AppTextField(
                         title: 'Mã mời',
                         hintText: 'Nhập mã mời của phòng',
+                        controller: _inviteController,
                         prefixKeoIcon: KeoIconType.link,
-                        readOnly: state.isSubmitting,
+                        readOnly: state.isSubmitting || state.isJoining,
                         autocorrect: false,
                         enableSuggestions: false,
                         textInputAction: TextInputAction.done,
@@ -80,9 +119,10 @@ class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBl
                         variant: AppButtonVariant.primary,
                         isExpanded: true,
                         isLoading: state.isSubmitting,
-                        onPressed: state.isSubmitting || state.inviteCode.trim().isEmpty
-                            ? null
-                            : _submit,
+                        onPressed:
+                            state.isSubmitting || state.isJoining || state.inviteCode.trim().isEmpty
+                                ? null
+                                : _submit,
                       ),
                       if (state.onPageError.isNotEmpty) ...[
                         SizedBox(height: Dimens.d16.responsive()),
@@ -99,6 +139,16 @@ class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBl
                         SizedBox(height: Dimens.d24.responsive()),
                         _RoomPreviewDetails(
                           room: state.roomPreview!,
+                          displayNameController: _displayNameController,
+                          isJoining: state.isJoining,
+                          canJoin: state.displayName.trim().isNotEmpty,
+                          onDisplayNameChanged: (value) {
+                            bloc.add(RoomJoinDisplayNameChanged(displayName: value));
+                          },
+                          onJoinPressed: () {
+                            FocusScope.of(context).unfocus();
+                            bloc.add(const RoomJoinButtonPressed());
+                          },
                         ),
                       ],
                     ],
@@ -116,9 +166,19 @@ class _RoomPreviewPageState extends BasePageState<RoomPreviewPage, RoomPreviewBl
 class _RoomPreviewDetails extends StatelessWidget {
   const _RoomPreviewDetails({
     required this.room,
+    required this.displayNameController,
+    required this.isJoining,
+    required this.canJoin,
+    required this.onDisplayNameChanged,
+    required this.onJoinPressed,
   });
 
   final RoomPreview room;
+  final TextEditingController displayNameController;
+  final bool isJoining;
+  final bool canJoin;
+  final ValueChanged<String> onDisplayNameChanged;
+  final VoidCallback onJoinPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +191,23 @@ class _RoomPreviewDetails extends StatelessWidget {
           const AppSectionHeader(title: 'Thông tin phòng'),
           SizedBox(height: Dimens.d12.responsive()),
           RoomCard.fromRoomPreview(preview: room),
+          SizedBox(height: Dimens.d16.responsive()),
+          AppTextField(
+            title: 'Tên hiển thị của bạn',
+            hintText: 'Ví dụ: Minh Anh',
+            controller: displayNameController,
+            readOnly: isJoining,
+            onChanged: onDisplayNameChanged,
+          ),
+          SizedBox(height: Dimens.d14.responsive()),
+          AppButton(
+            label: isJoining ? 'Đang tham gia…' : 'Tham gia kèo',
+            leadingIcon: KeoIconType.users,
+            variant: AppButtonVariant.primary,
+            isExpanded: true,
+            isLoading: isJoining,
+            onPressed: isJoining || !canJoin ? null : onJoinPressed,
+          ),
         ],
       ),
     );

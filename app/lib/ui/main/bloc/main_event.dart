@@ -16,3 +16,20 @@ abstract class MainPageInitiated extends MainEvent with _$MainPageInitiated {
     required int id,
   }) = _MainPageInitiated;
 }
+
+@freezed
+abstract class MainUnreadRefreshRequested extends MainEvent with _$MainUnreadRefreshRequested {
+  const MainUnreadRefreshRequested._();
+
+  const factory MainUnreadRefreshRequested() = _MainUnreadRefreshRequested;
+}
+
+@freezed
+abstract class MainBottomNavVisibilityChanged extends MainEvent
+    with _$MainBottomNavVisibilityChanged {
+  const MainBottomNavVisibilityChanged._();
+
+  const factory MainBottomNavVisibilityChanged({
+    required bool isVisible,
+  }) = _MainBottomNavVisibilityChanged;
+}

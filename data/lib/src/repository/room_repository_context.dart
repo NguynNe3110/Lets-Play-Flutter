@@ -41,6 +41,38 @@ class RoomRepositoryContext {
     return accountToken();
   }
 
+  /// Resolves Unified Identity token (Account Session Token or Guest Room Token).
+  Future<String?> optionalUnifiedToken({String? preferredRoomId}) async {
+    if (preferredRoomId != null && preferredRoomId.isNotEmpty) {
+      final preferredGuest = await tokens.read(preferredRoomId);
+      if (preferredGuest != null && preferredGuest.isNotEmpty) {
+        return preferredGuest;
+      }
+    }
+    final account = await optionalAccountToken();
+    if (account != null) {
+      return account;
+    }
+    final allGuestTokens = await tokens.readAll();
+    for (final token in allGuestTokens.values) {
+      if (token.isNotEmpty) {
+        return token;
+      }
+    }
+    return null;
+  }
+
+  Future<String> unifiedToken({String? preferredRoomId}) async {
+    final token = await optionalUnifiedToken(preferredRoomId: preferredRoomId);
+    if (token == null) {
+      throw const RemoteException(
+        kind: RemoteExceptionKind.serverUndefined,
+        httpErrorCode: 401,
+      );
+    }
+    return token;
+  }
+
   void requireId(String? id) {
     if (id == null || id.trim().isEmpty) {
       throw const RemoteException(kind: RemoteExceptionKind.decodeError);

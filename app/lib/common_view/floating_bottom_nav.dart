@@ -129,10 +129,24 @@ class _FloatingNavItem extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    KeoIcon(
-                      item.icon,
-                      size: Dimens.d23.responsive(),
-                      color: foregroundColor,
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        KeoIcon(
+                          item.icon,
+                          size: Dimens.d23.responsive(),
+                          color: foregroundColor,
+                        ),
+                        if (item.badgeCount > 0)
+                          Positioned(
+                            right: -Dimens.d10.responsive(),
+                            top: -Dimens.d6.responsive(),
+                            child: AppBadge(
+                              count: item.badgeCount,
+                              useAlertColor: true,
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(

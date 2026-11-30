@@ -20,56 +20,79 @@ class MyPagePage extends StatefulWidget {
 class _MyPagePageState extends BasePageState<MyPagePage, MyPageBloc> {
   @override
   Widget buildPage(BuildContext context) {
+    final colors = AppColors.of(context);
+
     return CommonScaffold(
+      appBar: CommonAppBar(
+        text: S.current.myPage,
+        leadingIcon: navigator.canPopSelfOrChildren ? LeadingIcon.back : LeadingIcon.none,
+      ),
       body: SafeArea(
-        child: Center(
-          child: Column(
-            children: [
-              BlocBuilder<AppBloc, AppState>(
-                buildWhen: (previous, current) => previous.isDarkTheme != current.isDarkTheme,
-                builder: (context, state) {
-                  return SwitchListTile.adaptive(
-                    title: Text(
-                      S.current.darkTheme,
-                      style: AppTextStyles.s14w400Primary(),
-                    ),
-                    tileColor: AppColors.current.primaryColor,
-                    value: state.isDarkTheme,
-                    onChanged: (isDarkTheme) => appBloc.add(
-                      AppThemeChanged(isDarkTheme: isDarkTheme),
-                    ),
-                  );
-                },
+        child: ListView(
+          padding: EdgeInsets.all(Dimens.d20.responsive()),
+          children: [
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BlocBuilder<AppBloc, AppState>(
+                    buildWhen: (previous, current) =>
+                        previous.isDarkTheme != current.isDarkTheme,
+                    builder: (context, state) {
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              S.current.darkTheme,
+                              style: AppTextStyles.subStrong(color: colors.primaryTextColor),
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: state.isDarkTheme,
+                            onChanged: (isDarkTheme) => appBloc.add(
+                              AppThemeChanged(isDarkTheme: isDarkTheme),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  SizedBox(height: Dimens.d12.responsive()),
+                  BlocBuilder<AppBloc, AppState>(
+                    buildWhen: (previous, current) =>
+                        previous.languageCode != current.languageCode,
+                    builder: (context, state) {
+                      return AppSegmentedControl<LanguageCode>(
+                        items: const [
+                          AppSegmentItem(value: LanguageCode.en, label: 'English'),
+                          AppSegmentItem(value: LanguageCode.ja, label: '日本語'),
+                        ],
+                        selectedValue: state.languageCode,
+                        onChanged: (code) => appBloc.add(
+                          AppLanguageChanged(languageCode: code),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-              BlocBuilder<AppBloc, AppState>(
-                buildWhen: (previous, current) => previous.languageCode != current.languageCode,
-                builder: (context, state) {
-                  return SwitchListTile.adaptive(
-                    title: Text(
-                      S.current.japanese,
-                      style: AppTextStyles.s14w400Primary(),
-                    ),
-                    tileColor: AppColors.current.primaryColor,
-                    value: state.languageCode == LanguageCode.ja,
-                    onChanged: (isJa) => appBloc.add(
-                      AppLanguageChanged(languageCode: isJa ? LanguageCode.ja : LanguageCode.en),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: Dimens.d15.responsive()),
-              ElevatedButton(
-                onPressed: () => bloc.add(const LogoutButtonPressed()),
-                style: ButtonStyle(
-                  backgroundColor: MaterialStateProperty.all(AppColors.current.primaryColor),
-                ),
-                child: Text(
-                  S.current.logout,
-                  style: AppTextStyles.s14w400Primary(),
-                ),
-              ),
-            ],
-          ),
+            ),
+            SizedBox(height: Dimens.d16.responsive()),
+            AppButton(
+              label: 'Mở Cài đặt & Tài khoản đầy đủ',
+              variant: AppButtonVariant.soft,
+              isExpanded: true,
+              onPressed: () => navigator.push(const AppRouteInfo.settings()),
+            ),
+            SizedBox(height: Dimens.d12.responsive()),
+            AppButton(
+              label: S.current.logout,
+              leadingIcon: KeoIconType.logout,
+              variant: AppButtonVariant.danger,
+              isExpanded: true,
+              onPressed: () => bloc.add(const LogoutButtonPressed()),
+            ),
+          ],
         ),
       ),
     );

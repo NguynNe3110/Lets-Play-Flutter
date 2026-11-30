@@ -10,5 +10,7 @@ abstract class MainState extends BaseBlocState with _$MainState {
 
   const factory MainState({
     @Default('') String id,
+    @Default(true) bool isBottomNavVisible,
+    @Default(0) int unreadMessagesCount,
   }) = _MainState;
 }

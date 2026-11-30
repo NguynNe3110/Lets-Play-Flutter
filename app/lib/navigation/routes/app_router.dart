@@ -66,6 +66,10 @@ class AppRouter extends RootStackRouter {
     ),
 
     AutoRoute(page: RoomPreviewRoute.page),
+    AutoRoute(page: RoomDetailRoute.page),
+    AutoRoute(page: ChatRoute.page),
+    AutoRoute(page: NotificationsRoute.page),
+    AutoRoute(page: SettingsRoute.page),
 
     AutoRoute(
       page: ItemDetailRoute.page,
