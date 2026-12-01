@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 import '../../../app.dart';
 import '../bloc/camera_home_state.dart';
 import '../camera_device_helper.dart';
+import 'capture_recipient_strip.dart';
 
-class CameraIdleView extends StatelessWidget {
+class CameraIdleView extends StatefulWidget {
   const CameraIdleView({
     required this.state,
     required this.cameraController,
@@ -16,15 +17,19 @@ class CameraIdleView extends StatelessWidget {
     required this.isFlashOn,
     required this.isCapturing,
     required this.onToggleFlash,
-    required this.onToggleCameraMode,
     required this.onFlipCamera,
     required this.onCycleSampleScene,
     required this.onCapturePressed,
     required this.onPickGalleryPressed,
-    required this.onResumeDraftPressed,
     required this.onOpenFeedPressed,
-    required this.onOpenFriendsPressed,
     required this.onOpenDestinationPressed,
+    required this.onResumeDraftPressed,
+    required this.onCaptionChanged,
+    required this.onRetakePressed,
+    required this.onSendPressed,
+    required this.onQuickFriendToggled,
+    required this.onAllFriendsToggled,
+    required this.onRoomToggled,
     super.key,
   });
 
@@ -35,170 +40,430 @@ class CameraIdleView extends StatelessWidget {
   final bool isFlashOn;
   final bool isCapturing;
   final VoidCallback onToggleFlash;
-  final VoidCallback onToggleCameraMode;
   final VoidCallback onFlipCamera;
   final VoidCallback onCycleSampleScene;
   final VoidCallback onCapturePressed;
   final VoidCallback onPickGalleryPressed;
-  final VoidCallback onResumeDraftPressed;
   final VoidCallback onOpenFeedPressed;
-  final VoidCallback onOpenFriendsPressed;
   final VoidCallback onOpenDestinationPressed;
+  final VoidCallback onResumeDraftPressed;
+  final ValueChanged<String> onCaptionChanged;
+  final VoidCallback onRetakePressed;
+  final VoidCallback onSendPressed;
+  final ValueChanged<String> onQuickFriendToggled;
+  final VoidCallback onAllFriendsToggled;
+  final ValueChanged<String> onRoomToggled;
+
+  @override
+  State<CameraIdleView> createState() => _CameraIdleViewState();
+}
+
+class _CameraIdleViewState extends State<CameraIdleView> {
+  late final TextEditingController _captionController;
+  late final FocusNode _captionFocusNode;
+  bool _isEditingCaption = false;
+  double _dragDx = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _captionController = TextEditingController(text: widget.state.draft?.caption ?? '');
+    _captionFocusNode = FocusNode()..addListener(_handleFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant CameraIdleView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextDraft = widget.state.draft;
+    if (nextDraft == null || oldWidget.state.viewMode != widget.state.viewMode) {
+      if (_isEditingCaption) {
+        _isEditingCaption = false;
+      }
+      final nextText = nextDraft?.caption ?? '';
+      if (_captionController.text != nextText) {
+        _captionController.text = nextText;
+        _captionController.selection = TextSelection.collapsed(offset: nextText.length);
+      }
+
+      return;
+    }
+
+    if (!_captionFocusNode.hasFocus && _captionController.text != nextDraft.caption) {
+      _captionController.text = nextDraft.caption;
+      _captionController.selection = TextSelection.collapsed(offset: nextDraft.caption.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _captionFocusNode
+      ..removeListener(_handleFocusChanged)
+      ..dispose();
+    _captionController.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChanged() {
+    if (!_captionFocusNode.hasFocus && _isEditingCaption && mounted) {
+      setState(() {
+        _isEditingCaption = false;
+      });
+    }
+  }
+
+  void _startEditingCaption() {
+    final draft = widget.state.draft;
+    if (draft == null || widget.state.isUploading || draft.unknownResult) {
+      return;
+    }
+    setState(() {
+      _isEditingCaption = true;
+    });
+  }
+
+  void _finishEditingCaption() {
+    _captionFocusNode.unfocus();
+    if (_isEditingCaption && mounted) {
+      setState(() {
+        _isEditingCaption = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final recentPhoto = state.feed.isNotEmpty ? state.feed.first : null;
-    final roomLabel = _resolveRoomLabel(state);
+    final draft = widget.state.draft;
+    final isPreviewing =
+        widget.state.viewMode == CameraHomeViewMode.capturePreview && draft != null;
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final recentPhoto = widget.state.feed.isNotEmpty ? widget.state.feed.first : null;
 
     return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        if ((details.primaryVelocity ?? 0) < -320) {
-          onOpenFeedPressed();
-        }
-      },
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          Dimens.d16.responsive(),
-          Dimens.d8.responsive(),
-          Dimens.d16.responsive(),
-          Dimens.d120.responsive(),
-        ),
-        child: Column(
-          children: [
-            _buildTopRow(context, roomLabel),
-            SizedBox(height: Dimens.d12.responsive()),
-            _buildViewfinder(context, colors),
-            SizedBox(height: Dimens.d20.responsive()),
-            _buildShutterRow(context, colors, recentPhoto?.url),
-            SizedBox(height: Dimens.d14.responsive()),
-            _buildSourceChipsRow(),
-            if (state.draft != null) ...[
-              SizedBox(height: Dimens.d10.responsive()),
-              AppButton(
-                label: 'Tiếp tục ảnh nháp (${state.draft!.caption.isEmpty ? 'Chưa có chú thích' : state.draft!.caption})',
-                variant: AppButtonVariant.soft,
-                size: AppButtonSize.small,
-                leadingIcon: KeoIconType.edit,
-                onPressed: onResumeDraftPressed,
-              ),
-            ],
-            SizedBox(height: Dimens.d16.responsive()),
-            AppButton(
-              label: state.feed.isEmpty
-                  ? 'Xem khoảnh khắc'
-                  : 'Xem khoảnh khắc (${state.feed.length})',
-              variant: AppButtonVariant.outline,
-              leadingIcon: KeoIconType.gallery,
-              trailingIcon: KeoIconType.arrow,
-              onPressed: onOpenFeedPressed,
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: isPreviewing
+          ? null
+          : (details) {
+              setState(() {
+                _dragDx = (_dragDx + details.delta.dx).clamp(-160.0, 40.0);
+              });
+            },
+      onHorizontalDragEnd: isPreviewing
+          ? null
+          : (details) {
+              final moved = _dragDx;
+              setState(() {
+                _dragDx = 0;
+              });
+              if (moved < -48 || (details.primaryVelocity ?? 0) < -280) {
+                widget.onOpenFeedPressed();
+              }
+            },
+      onHorizontalDragCancel: isPreviewing
+          ? null
+          : () {
+              if (_dragDx != 0) {
+                setState(() {
+                  _dragDx = 0;
+                });
+              }
+            },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final topPad = Dimens.d8.responsive();
+          final bottomReserve =
+              isKeyboardOpen ? Dimens.d12.responsive() : Dimens.d96.responsive();
+          final showControls = !(isKeyboardOpen && _isEditingCaption);
+          final isCompactHeight = constraints.maxHeight < 520;
+          final stageGap = isCompactHeight ? Dimens.d10.responsive() : Dimens.d20.responsive();
+          final shutterSize =
+              isCompactHeight ? Dimens.d76.responsive() : Dimens.d96.responsive();
+          final hasSecondaryRow = isPreviewing || draft != null;
+          final secondaryReserve = !hasSecondaryRow
+              ? 0.0
+              : (isPreviewing
+                  ? CaptureRecipientStrip.heightOf(context) + Dimens.d12.responsive()
+                  : Dimens.d48.responsive() + Dimens.d10.responsive());
+          final controlsReserve = showControls ? (stageGap + shutterSize + secondaryReserve) : 0.0;
+
+          final availHeight = math.max(0.0, constraints.maxHeight - topPad - bottomReserve);
+          final stageHeight = math.max(
+            0.0,
+            math.min(constraints.maxWidth, availHeight - controlsReserve),
+          );
+
+          final stageTransform = Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..translateByDouble(_dragDx * 0.35, 0, 0, 1)
+            ..rotateY((_dragDx / 600).clamp(-0.18, 0.06));
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              0,
+              topPad,
+              0,
+              bottomReserve,
             ),
-          ],
-        ),
+            child: Column(
+              children: [
+                AnimatedContainer(
+                  duration: _dragDx == 0 ? const Duration(milliseconds: 180) : Duration.zero,
+                  curve: Curves.easeOutCubic,
+                  transform: stageTransform,
+                  transformAlignment: Alignment.center,
+                  child: SizedBox(
+                    key: const ValueKey('camera-photo-stage'),
+                    width: constraints.maxWidth,
+                    height: stageHeight,
+                    child: isPreviewing
+                        ? _buildPreviewStage(context, colors, draft)
+                        : _buildCameraStage(context, colors),
+                  ),
+                ),
+                if (showControls) ...[
+                  SizedBox(height: stageGap),
+                  if (isPreviewing)
+                    _buildPreviewControlsRow(context, colors, shutterSize)
+                  else
+                    _buildShutterRow(context, colors, shutterSize, recentPhoto?.url),
+                  if (isPreviewing) ...[
+                    SizedBox(height: Dimens.d12.responsive()),
+                    _buildQuickRecipientStrip(draft),
+                  ] else if (draft != null) ...[
+                    SizedBox(height: Dimens.d10.responsive()),
+                    AppButton(
+                      label:
+                          'Tiếp tục ảnh nháp (${draft.caption.isEmpty ? 'Chưa có chú thích' : draft.caption})',
+                      variant: AppButtonVariant.soft,
+                      size: AppButtonSize.small,
+                      leadingIcon: KeoIconType.edit,
+                      onPressed: widget.onResumeDraftPressed,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildTopRow(
-    BuildContext context,
-    String? roomLabel,
-  ) {
-    final friendCount = state.friends.length;
-    final pendingCount = state.friendRequests.incoming.length;
+  Widget _buildCameraStage(BuildContext context, AppColors colors) {
+    final controller = widget.cameraController;
+    final showLiveCamera = widget.isCameraMode &&
+        widget.isCameraReady &&
+        controller != null &&
+        controller.value.isInitialized;
 
-    return Row(
-      children: [
-        KeoFriendsPill(
-          label: pendingCount > 0
-              ? '$friendCount bạn · $pendingCount lời mời'
-              : '$friendCount bạn bè',
-          onPressed: onOpenFriendsPressed,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Dimens.d28.responsive()),
+        border: Border.all(
+          color: colors.lineColor,
+          width: Dimens.d1.responsive(),
         ),
-        const Spacer(),
-        GestureDetector(
-          onTap: onOpenDestinationPressed,
-          child: AppPill(
-            label: roomLabel ?? 'Nơi đăng: Riêng tư',
-            tone: roomLabel != null ? AppPillTone.green : AppPillTone.neutral,
-            leadingIcon: roomLabel != null ? KeoIconType.rooms : KeoIconType.lock,
+        color: colors.surfaceWhite,
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadowColor,
+            blurRadius: Dimens.d24.responsive(),
+            offset: Offset(0, Dimens.d10.responsive()),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildViewfinder(BuildContext context, AppColors colors) {
-    final showLiveCamera = isCameraMode && isCameraReady && cameraController != null;
-
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Dimens.d28.responsive()),
-          border: Border.all(
-            color: colors.lineColor,
-            width: Dimens.d1.responsive(),
-          ),
-          color: colors.surfaceWhite,
-          boxShadow: [
-            BoxShadow(
-              color: colors.shadowColor,
-              blurRadius: Dimens.d24.responsive(),
-              offset: Offset(0, Dimens.d10.responsive()),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (showLiveCamera)
-              FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: cameraController!.value.previewSize?.height ?? 100,
-                  height: cameraController!.value.previewSize?.width ?? 100,
-                  child: CameraPreview(cameraController!),
-                ),
-              )
-            else
-              CameraSampleArt(scene: state.sampleScene),
-            Positioned(
-              left: Dimens.d12.responsive(),
-              right: Dimens.d12.responsive(),
-              top: Dimens.d12.responsive(),
-              child: Row(
-                children: [
-                  AppIconButton(
-                    icon: KeoIconType.bolt,
-                    variant: AppIconButtonVariant.darkOverlay,
-                    size: Dimens.d36.responsive(),
-                    tooltip: isFlashOn ? 'Tắt flash' : 'Bật flash',
-                    onPressed: showLiveCamera ? onToggleFlash : null,
-                  ),
-                  const Spacer(),
-                  AppPill(
-                    label: showLiveCamera
-                        ? 'Camera trực tiếp'
-                        : 'Khung mẫu · ${state.sampleScene.label}',
-                    tone: AppPillTone.darkOverlay,
-                  ),
-                ],
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (showLiveCamera)
+            FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: controller.value.previewSize?.height ?? 100,
+                height: controller.value.previewSize?.width ?? 100,
+                child: CameraPreview(controller),
               ),
+            )
+          else
+            CameraSampleArt(scene: widget.state.sampleScene),
+          Positioned(
+            left: Dimens.d12.responsive(),
+            right: Dimens.d12.responsive(),
+            top: Dimens.d12.responsive(),
+            child: Row(
+              children: [
+                AppIconButton(
+                  icon: KeoIconType.bolt,
+                  variant: AppIconButtonVariant.darkOverlay,
+                  size: Dimens.d36.responsive(),
+                  tooltip: widget.isFlashOn ? 'Tắt flash' : 'Bật flash',
+                  onPressed: showLiveCamera ? widget.onToggleFlash : null,
+                ),
+                const Spacer(),
+                if (!showLiveCamera)
+                  Flexible(
+                    child: AppPill(
+                      label: 'Khung mẫu · ${widget.state.sampleScene.label}',
+                      tone: AppPillTone.darkOverlay,
+                    ),
+                  ),
+              ],
             ),
-            Positioned(
-              left: Dimens.d12.responsive(),
-              right: Dimens.d12.responsive(),
-              bottom: Dimens.d12.responsive(),
-              child: const Center(
+          ),
+          Positioned(
+            left: Dimens.d12.responsive(),
+            right: Dimens.d12.responsive(),
+            bottom: Dimens.d12.responsive(),
+            child: const IgnorePointer(
+              child: Center(
                 child: AppPill(
                   label: 'Vuốt trái để xem khoảnh khắc',
                   tone: AppPillTone.darkOverlay,
                 ),
               ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewStage(
+    BuildContext context,
+    AppColors colors,
+    CaptureDraftState draft,
+  ) {
+    final hasError = widget.state.publishErrorMessage.isNotEmpty;
+    final statusText = hasError
+        ? widget.state.publishErrorMessage
+        : widget.state.uploadStatusMessage;
+    final captionText = draft.caption.trim();
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Dimens.d28.responsive()),
+        border: Border.all(
+          color: colors.lineColor,
+          width: Dimens.d1.responsive(),
         ),
+        color: colors.surfaceWhite,
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadowColor,
+            blurRadius: Dimens.d24.responsive(),
+            offset: Offset(0, Dimens.d10.responsive()),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.state.isUploading ? null : _startEditingCaption,
+            child: Image.memory(
+              draft.bytes,
+              fit: BoxFit.cover,
+            ),
+          ),
+          if (statusText.isNotEmpty)
+            Positioned(
+              left: Dimens.d12.responsive(),
+              right: Dimens.d12.responsive(),
+              top: Dimens.d12.responsive(),
+              child: Center(
+                child: AppPill(
+                  label: statusText,
+                  tone: hasError ? AppPillTone.orange : AppPillTone.darkOverlay,
+                ),
+              ),
+            ),
+          Positioned(
+            left: Dimens.d14.responsive(),
+            right: Dimens.d14.responsive(),
+            bottom: Dimens.d14.responsive(),
+            child: _isEditingCaption
+                ? Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: Dimens.d14.responsive(),
+                      vertical: Dimens.d6.responsive(),
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.photoOverlayColor,
+                      borderRadius: BorderRadius.circular(Dimens.d20.responsive()),
+                    ),
+                    child: TextField(
+                      controller: _captionController,
+                      focusNode: _captionFocusNode,
+                      autofocus: true,
+                      maxLength: 280,
+                      minLines: 1,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      textInputAction: TextInputAction.done,
+                      style: AppTextStyles.body(color: colors.onPrimaryColor),
+                      cursorColor: colors.onPrimaryColor,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        counterText: '',
+                        hintText: 'Thêm tiêu đề…',
+                        hintStyle: AppTextStyles.body(
+                          color: colors.onPrimaryColor.withValues(alpha: 0.72),
+                        ),
+                      ),
+                      onChanged: widget.onCaptionChanged,
+                      onSubmitted: (_) => _finishEditingCaption(),
+                      onTapOutside: (_) => _finishEditingCaption(),
+                    ),
+                  )
+                : Center(
+                    child: Material(
+                      color: colors.photoOverlayColor,
+                      borderRadius: BorderRadius.circular(Dimens.d20.responsive()),
+                      child: InkWell(
+                        onTap: widget.state.isUploading ? null : _startEditingCaption,
+                        borderRadius: BorderRadius.circular(Dimens.d20.responsive()),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: Dimens.d14.responsive(),
+                            vertical: Dimens.d8.responsive(),
+                          ),
+                          child: captionText.isEmpty
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    KeoIcon(
+                                      KeoIconType.edit,
+                                      size: Dimens.d14.responsive(),
+                                      color: colors.onPrimaryColor,
+                                    ),
+                                    SizedBox(width: Dimens.d6.responsive()),
+                                    Text(
+                                      'Thêm tiêu đề…',
+                                      style: AppTextStyles.subStrong(
+                                        color: colors.onPrimaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  captionText,
+                                  style: AppTextStyles.bodyStrong(
+                                    color: colors.onPrimaryColor,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -206,97 +471,108 @@ class CameraIdleView extends StatelessWidget {
   Widget _buildShutterRow(
     BuildContext context,
     AppColors colors,
+    double shutterSize,
     String? recentPhotoUrl,
   ) {
+    final showLiveCamera = widget.isCameraMode && widget.isCameraReady;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        GestureDetector(
-          onTap: onOpenFeedPressed,
-          child: Transform.rotate(
-            angle: -8 * math.pi / 180,
-            child: Container(
-              width: Dimens.d52.responsive(),
-              height: Dimens.d52.responsive(),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Dimens.d14.responsive()),
-                border: Border.all(
-                  color: colors.paperColor,
-                  width: Dimens.d2.responsive(),
-                ),
-                color: colors.surfaceWhite,
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.shadowColor,
-                    blurRadius: Dimens.d10.responsive(),
-                    offset: Offset(0, Dimens.d4.responsive()),
+        Semantics(
+          button: true,
+          label: 'Chọn ảnh từ thư viện',
+          child: GestureDetector(
+            onTap: widget.onPickGalleryPressed,
+            child: Transform.rotate(
+              angle: -8 * math.pi / 180,
+              child: Container(
+                width: Dimens.d52.responsive(),
+                height: Dimens.d52.responsive(),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Dimens.d14.responsive()),
+                  border: Border.all(
+                    color: colors.paperColor,
+                    width: Dimens.d2.responsive(),
                   ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: recentPhotoUrl != null && recentPhotoUrl.isNotEmpty
-                  ? Image.network(
-                      recentPhotoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Center(
+                  color: colors.surfaceWhite,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.shadowColor,
+                      blurRadius: Dimens.d10.responsive(),
+                      offset: Offset(0, Dimens.d4.responsive()),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: recentPhotoUrl != null && recentPhotoUrl.isNotEmpty
+                    ? Image.network(
+                        recentPhotoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Center(
+                          child: KeoIcon(
+                            KeoIconType.gallery,
+                            size: Dimens.d20.responsive(),
+                            color: colors.tertiaryTextColor,
+                          ),
+                        ),
+                      )
+                    : Center(
                         child: KeoIcon(
                           KeoIconType.gallery,
                           size: Dimens.d20.responsive(),
                           color: colors.tertiaryTextColor,
                         ),
                       ),
-                    )
-                  : Center(
-                      child: KeoIcon(
-                        KeoIconType.gallery,
-                        size: Dimens.d20.responsive(),
-                        color: colors.tertiaryTextColor,
-                      ),
-                    ),
+              ),
             ),
           ),
         ),
-        GestureDetector(
-          onTap: isCapturing ? null : onCapturePressed,
-          child: Container(
-            width: Dimens.d96.responsive(),
-            height: Dimens.d96.responsive(),
-            padding: EdgeInsets.all(Dimens.d6.responsive()),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: colors.primaryColor,
-                width: Dimens.d4.responsive(),
-              ),
-              color: colors.paperColor,
-              boxShadow: [
-                BoxShadow(
-                  color: colors.primaryColor.withValues(alpha: 0.25),
-                  blurRadius: Dimens.d16.responsive(),
-                  offset: Offset(0, Dimens.d6.responsive()),
-                ),
-              ],
-            ),
+        Semantics(
+          button: true,
+          label: 'Chụp ảnh',
+          child: GestureDetector(
+            onTap: widget.isCapturing ? null : widget.onCapturePressed,
             child: Container(
+              width: shutterSize,
+              height: shutterSize,
+              padding: EdgeInsets.all(Dimens.d6.responsive()),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isCapturing ? colors.tertiaryTextColor : colors.primaryColor,
+                border: Border.all(
+                  color: colors.primaryColor,
+                  width: Dimens.d4.responsive(),
+                ),
+                color: colors.paperColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.primaryColor.withValues(alpha: 0.25),
+                    blurRadius: Dimens.d16.responsive(),
+                    offset: Offset(0, Dimens.d6.responsive()),
+                  ),
+                ],
               ),
-              child: Center(
-                child: isCapturing
-                    ? SizedBox(
-                        width: Dimens.d24.responsive(),
-                        height: Dimens.d24.responsive(),
-                        child: CircularProgressIndicator(
-                          strokeWidth: Dimens.d2.responsive(),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.isCapturing ? colors.tertiaryTextColor : colors.primaryColor,
+                ),
+                child: Center(
+                  child: widget.isCapturing
+                      ? SizedBox(
+                          width: Dimens.d24.responsive(),
+                          height: Dimens.d24.responsive(),
+                          child: CircularProgressIndicator(
+                            strokeWidth: Dimens.d2.responsive(),
+                            color: colors.paperColor,
+                          ),
+                        )
+                      : KeoIcon(
+                          KeoIconType.camera,
+                          size: Dimens.d32.responsive(),
                           color: colors.paperColor,
                         ),
-                      )
-                    : KeoIcon(
-                        KeoIconType.camera,
-                        size: Dimens.d32.responsive(),
-                        color: colors.paperColor,
-                      ),
+                ),
               ),
             ),
           ),
@@ -305,57 +581,99 @@ class CameraIdleView extends StatelessWidget {
           icon: KeoIconType.refresh,
           variant: AppIconButtonVariant.surface,
           size: Dimens.d52.responsive(),
-          tooltip: isCameraMode && isCameraReady ? 'Đổi camera' : 'Đổi cảnh mẫu',
-          onPressed: isCameraMode && isCameraReady ? onFlipCamera : onCycleSampleScene,
+          tooltip: showLiveCamera ? 'Đổi camera' : 'Đổi cảnh mẫu',
+          onPressed: showLiveCamera ? widget.onFlipCamera : widget.onCycleSampleScene,
         ),
       ],
     );
   }
 
-  Widget _buildSourceChipsRow() {
-    return Wrap(
-      spacing: Dimens.d8.responsive(),
-      runSpacing: Dimens.d8.responsive(),
-      alignment: WrapAlignment.center,
+  Widget _buildPreviewControlsRow(
+    BuildContext context,
+    AppColors colors,
+    double shutterSize,
+  ) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        AppButton(
-          label: isCameraMode ? 'Dùng khung mẫu' : 'Dùng camera',
-          variant: AppButtonVariant.soft,
-          size: AppButtonSize.small,
-          leadingIcon: KeoIconType.camera,
-          onPressed: onToggleCameraMode,
+        AppIconButton(
+          icon: KeoIconType.close,
+          variant: AppIconButtonVariant.surface,
+          size: Dimens.d52.responsive(),
+          tooltip: 'Chụp lại',
+          onPressed: widget.state.isUploading ? null : widget.onRetakePressed,
         ),
-        AppButton(
-          label: 'Thư viện',
-          variant: AppButtonVariant.outline,
-          size: AppButtonSize.small,
-          leadingIcon: KeoIconType.gallery,
-          onPressed: onPickGalleryPressed,
-        ),
-        if (!isCameraMode || !isCameraReady)
-          AppButton(
-            label: 'Đổi cảnh',
-            variant: AppButtonVariant.outline,
-            size: AppButtonSize.small,
-            leadingIcon: KeoIconType.sun,
-            onPressed: onCycleSampleScene,
+        Semantics(
+          button: true,
+          label: 'Gửi ảnh',
+          child: GestureDetector(
+            onTap: widget.state.isUploading ? null : widget.onSendPressed,
+            child: Container(
+              width: shutterSize,
+              height: shutterSize,
+              padding: EdgeInsets.all(Dimens.d6.responsive()),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colors.primaryColor,
+                  width: Dimens.d4.responsive(),
+                ),
+                color: colors.paperColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.primaryColor.withValues(alpha: 0.25),
+                    blurRadius: Dimens.d16.responsive(),
+                    offset: Offset(0, Dimens.d6.responsive()),
+                  ),
+                ],
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.state.isUploading ? colors.tertiaryTextColor : colors.primaryColor,
+                ),
+                child: Center(
+                  child: widget.state.isUploading
+                      ? SizedBox(
+                          width: Dimens.d24.responsive(),
+                          height: Dimens.d24.responsive(),
+                          child: CircularProgressIndicator(
+                            strokeWidth: Dimens.d2.responsive(),
+                            color: colors.onPrimaryColor,
+                          ),
+                        )
+                      : KeoIcon(
+                          widget.state.publishErrorMessage.isNotEmpty
+                              ? KeoIconType.refresh
+                              : KeoIconType.send,
+                          size: Dimens.d28.responsive(),
+                          color: colors.onPrimaryColor,
+                        ),
+                ),
+              ),
+            ),
           ),
+        ),
+        AppIconButton(
+          icon: KeoIconType.users,
+          variant: AppIconButtonVariant.surface,
+          size: Dimens.d52.responsive(),
+          tooltip: 'Chọn nơi đăng',
+          onPressed: widget.state.isUploading ? null : widget.onOpenDestinationPressed,
+        ),
       ],
     );
   }
 
-  String? _resolveRoomLabel(CameraHomeState state) {
-    final roomId = state.draft?.roomId;
-    if (roomId == null || roomId.isEmpty) {
-      return null;
-    }
-
-    for (final room in state.myRooms) {
-      if (room.roomId == roomId) {
-        return room.name;
-      }
-    }
-
-    return 'Phòng đã chọn';
+  Widget _buildQuickRecipientStrip(CaptureDraftState draft) {
+    return CaptureRecipientStrip(
+      draft: draft,
+      friends: widget.state.friends,
+      rooms: widget.state.myRooms,
+      isEnabled: !widget.state.isUploading && !draft.unknownResult,
+      onAllFriendsToggled: widget.onAllFriendsToggled,
+      onFriendToggled: widget.onQuickFriendToggled,
+      onRoomToggled: widget.onRoomToggled,
+    );
   }
 }

@@ -35,6 +35,8 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
     on<CameraDraftCaptionChanged>(_onDraftCaptionChanged);
     on<CameraDraftDestinationUpdated>(_onDraftDestinationUpdated);
     on<CameraDraftQuickFriendToggled>(_onDraftQuickFriendToggled);
+    on<CameraDraftAllFriendsToggled>(_onDraftAllFriendsToggled);
+    on<CameraDraftRoomToggled>(_onDraftRoomToggled);
     on<CameraDraftRetakePressed>(_onDraftRetakePressed);
     on<CameraDraftKeptPressed>(_onDraftKeptPressed);
     on<CameraDraftResumed>(_onDraftResumed);
@@ -268,7 +270,10 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
         draft: draft.copyWith(
           personalEnabled: event.personalEnabled,
           audienceMode: event.audienceMode,
-          selectedFriendIds: event.selectedFriendIds,
+          selectedFriendIds: event.personalEnabled &&
+                  event.audienceMode == PersonalAudienceMode.selectedFriends
+              ? event.selectedFriendIds
+              : const <String>[],
           roomId: event.roomId,
           pendingClientMutationId: null,
         ),
@@ -300,9 +305,60 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
     emit(
       state.copyWith(
         draft: draft.copyWith(
-          personalEnabled: true,
+          personalEnabled: currentSet.isNotEmpty || draft.roomId == null,
           audienceMode: nextMode,
           selectedFriendIds: currentSet.toList(growable: false),
+          pendingClientMutationId: null,
+        ),
+        publishErrorMessage: '',
+      ),
+    );
+  }
+
+  void _onDraftAllFriendsToggled(
+    CameraDraftAllFriendsToggled event,
+    Emitter<CameraHomeState> emit,
+  ) {
+    final draft = state.draft;
+    if (draft == null || state.isUploading || draft.unknownResult) {
+      return;
+    }
+    final wasAll = draft.personalEnabled &&
+        draft.audienceMode == PersonalAudienceMode.allFriendsSnapshot;
+
+    emit(
+      state.copyWith(
+        draft: draft.copyWith(
+          personalEnabled: !wasAll || draft.roomId == null,
+          audienceMode:
+              wasAll ? PersonalAudienceMode.owner : PersonalAudienceMode.allFriendsSnapshot,
+          selectedFriendIds: const <String>[],
+          pendingClientMutationId: null,
+        ),
+        publishErrorMessage: '',
+      ),
+    );
+  }
+
+  void _onDraftRoomToggled(
+    CameraDraftRoomToggled event,
+    Emitter<CameraHomeState> emit,
+  ) {
+    final draft = state.draft;
+    if (draft == null || state.isUploading || draft.unknownResult) {
+      return;
+    }
+    final roomId = draft.roomId == event.roomId ? null : event.roomId;
+    final hasFriendAudience = draft.personalEnabled &&
+        (draft.audienceMode == PersonalAudienceMode.allFriendsSnapshot ||
+            (draft.audienceMode == PersonalAudienceMode.selectedFriends &&
+                draft.selectedFriendIds.isNotEmpty));
+
+    emit(
+      state.copyWith(
+        draft: draft.copyWith(
+          personalEnabled: hasFriendAudience || roomId == null,
+          roomId: roomId,
           pendingClientMutationId: null,
         ),
         publishErrorMessage: '',
@@ -431,7 +487,10 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
                 ? null
                 : activeDraft.caption.trim(),
             audienceMode: activeDraft.personalEnabled ? activeDraft.audienceMode : null,
-            recipientAccountIds: activeDraft.selectedFriendIds,
+            recipientAccountIds: activeDraft.personalEnabled &&
+                    activeDraft.audienceMode == PersonalAudienceMode.selectedFriends
+                ? activeDraft.selectedFriendIds
+                : const <String>[],
             roomId: activeDraft.roomId,
           ),
         );
@@ -446,7 +505,7 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
             isUploading: false,
             publishDone: true,
             draft: null,
-            viewMode: CameraHomeViewMode.feed,
+            viewMode: CameraHomeViewMode.cameraIdle,
             feedIndex: 0,
             authorFilterId: null,
             isFeedGrid: false,

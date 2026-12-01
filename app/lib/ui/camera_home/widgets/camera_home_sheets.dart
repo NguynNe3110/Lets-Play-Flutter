@@ -14,7 +14,7 @@ Future<void> showFriendsAndRequestsSheet({
 
   return showKeoBottomSheet<void>(
     context: context,
-    title: 'Bạn bè & Lời mời',
+    title: 'Danh sách bạn bè',
     child: StatefulBuilder(
       builder: (context, setModalState) {
         final state = bloc.state;

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:app/app.dart';
 import 'package:app/ui/camera_home/bloc/camera_home_bloc.dart';
 import 'package:app/ui/camera_home/bloc/camera_home_event.dart';
@@ -7,6 +5,7 @@ import 'package:app/ui/camera_home/bloc/camera_home_state.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -64,17 +63,32 @@ void main() {
     await GetIt.instance.reset();
   });
 
-  Widget wrapWidget(Widget child) {
+  Widget wrapWidget(
+    WidgetTester tester,
+    Widget child, {
+    Size size = const Size(390, 844),
+    bool dark = false,
+    double textScale = 1,
+  }) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     return ScreenUtilInit(
       designSize: const Size(390, 844),
       builder: (_, _) => MaterialApp(
-        theme: lightTheme,
+        theme: dark ? darkTheme : lightTheme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: child,
       ),
     );
   }
 
-  testWidgets('cameraIdle displays sample viewfinder, feed button, and draft resume',
+  testWidgets('cameraIdle keeps stationary layout, centered friends pill, and swipes left to feed',
       (tester) async {
     when(() => bloc.state).thenReturn(
       CameraHomeState(
@@ -87,15 +101,36 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(wrapWidget(const CameraHomePage()));
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
     await tester.pump();
 
+    expect(find.byType(KeoAppHeader), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(KeoAppHeader),
+        matching: find.byType(KeoFriendsPill),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('0 bạn bè'), findsOneWidget);
+    expect(find.byTooltip('Tải ảnh xuống'), findsNothing);
+    expect(tester.getSize(find.byKey(const ValueKey('camera-photo-stage'))).width, 390);
+    expect(find.text('Keo'), findsNothing);
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(find.text('Dùng camera'), findsNothing);
+    expect(find.text('Thư viện'), findsNothing);
+    expect(find.text('Đổi cảnh'), findsNothing);
+    expect(find.text('Xem khoảnh khắc'), findsNothing);
     expect(find.text('Cà phê sáng'), findsOneWidget);
-    expect(find.text('Xem khoảnh khắc'), findsOneWidget);
     expect(find.textContaining('Tiếp tục ảnh nháp'), findsOneWidget);
+
+    await tester.drag(find.byType(CameraHomePage), const Offset(-180, 0));
+    verify(
+      () => bloc.add(const CameraHomeViewModeChanged(mode: CameraHomeViewMode.feed)),
+    ).called(1);
   });
 
-  testWidgets('capturePreview renders quick composer and dispatches publish',
+  testWidgets('capturePreview stays inline on Home with tap-on-photo caption entry',
       (tester) async {
     when(() => bloc.state).thenReturn(
       CameraHomeState(
@@ -107,18 +142,200 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(wrapWidget(const CameraHomePage()));
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
     await tester.pump();
 
-    expect(find.text('Chỉ mình tôi'), findsOneWidget);
-    expect(find.text('Tất cả bạn bè'), findsOneWidget);
-    expect(find.text('Giữ nháp và để sau'), findsOneWidget);
+    expect(find.byType(KeoAppHeader), findsOneWidget);
+    expect(find.text('Gửi đến...'), findsOneWidget);
+    expect(find.byType(KeoFriendsPill), findsNothing);
+    expect(find.byTooltip('Thông báo'), findsNothing);
+    expect(find.byTooltip('Tải ảnh xuống'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('camera-photo-stage'))).width, 390);
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(find.text('Thêm tiêu đề…'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
 
-    await tester.tap(find.text('Giữ nháp và để sau'));
-    verify(() => bloc.add(const CameraDraftKeptPressed())).called(1);
+    await tester.tap(find.text('Thêm tiêu đề…'));
+    await tester.pump();
+
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Chiều mưa');
+    verify(() => bloc.add(const CameraDraftCaptionChanged(caption: 'Chiều mưa'))).called(1);
+
+    await tester.tap(find.byTooltip('Chụp lại'));
+    verify(() => bloc.add(const CameraDraftRetakePressed())).called(1);
+
+    await tester.tap(find.bySemanticsLabel('Gửi ảnh'));
+    verify(() => bloc.add(const CameraMomentPublished())).called(1);
   });
 
-  testWidgets('feed mode renders 3D helix controls and own vs friend bottom bars',
+  testWidgets('recipients start at All, with room albums left and friends right',
+      (tester) async {
+    when(() => bloc.state).thenReturn(
+      CameraHomeState(
+        viewMode: CameraHomeViewMode.capturePreview,
+        draft: CaptureDraftState(bytes: _samplePngBytes, fileName: 'shot.png'),
+        myRooms: const [
+          MyRoom(roomId: 'room-1', name: 'Đà Lạt'),
+          MyRoom(roomId: 'room-2', name: 'Vũng Tàu'),
+        ],
+        friends: const [
+          Friend(accountId: 'friend-1', displayName: 'Linh'),
+          Friend(accountId: 'friend-2', displayName: 'Minh'),
+          Friend(accountId: 'friend-3', displayName: 'An'),
+          Friend(accountId: 'friend-4', displayName: 'Bình'),
+          Friend(accountId: 'friend-5', displayName: 'Mai'),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
+    await tester.pump();
+
+    final all = find.byKey(const ValueKey('recipient-all-friends'));
+    final room = find.byKey(const ValueKey('recipient-room-room-1'));
+    final friend = find.byKey(const ValueKey('recipient-friend-friend-1'));
+    expect(tester.getCenter(all).dx, closeTo(195, 1));
+    expect(tester.getCenter(room).dx, lessThan(tester.getCenter(all).dx));
+    expect(tester.getCenter(friend).dx, greaterThan(tester.getCenter(all).dx));
+
+    await tester.tap(all);
+    await tester.tap(room);
+    await tester.tap(friend);
+    verify(() => bloc.add(const CameraDraftAllFriendsToggled())).called(1);
+    verify(() => bloc.add(const CameraDraftRoomToggled(roomId: 'room-1'))).called(1);
+    verify(
+      () => bloc.add(const CameraDraftQuickFriendToggled(friendAccountId: 'friend-1')),
+    ).called(1);
+
+    final strip = find.byKey(const ValueKey('capture-recipient-list'));
+    await tester.drag(strip, const Offset(-400, 0));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('recipient-friend-friend-5')));
+    verify(
+      () => bloc.add(const CameraDraftQuickFriendToggled(friendAccountId: 'friend-5')),
+    ).called(1);
+
+    await tester.drag(strip, const Offset(1000, 0));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('recipient-room-room-2')));
+    verify(() => bloc.add(const CameraDraftRoomToggled(roomId: 'room-2'))).called(1);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in [
+    const Size(320, 640),
+    const Size(390, 640),
+    const Size(430, 932),
+    const Size(600, 960),
+  ]) {
+    testWidgets('preview fills width at $size with larger text in dark theme', (tester) async {
+      when(() => bloc.state).thenReturn(
+        CameraHomeState(
+          viewMode: CameraHomeViewMode.capturePreview,
+          draft: CaptureDraftState(bytes: _samplePngBytes, fileName: 'shot.png'),
+          myRooms: const [MyRoom(roomId: 'room-1', name: 'Phòng có tên rất dài')],
+          friends: const [Friend(accountId: 'friend-1', displayName: 'Người bạn có tên dài')],
+        ),
+      );
+
+      await tester.pumpWidget(
+        wrapWidget(tester, const CameraHomePage(), size: size, dark: true, textScale: 1.3),
+      );
+      await tester.pump();
+
+      expect(tester.getSize(find.byKey(const ValueKey('camera-photo-stage'))).width, size.width);
+      expect(find.bySemanticsLabel('Gửi ảnh'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('caption keyboard keeps the photo full width without overflowing', (tester) async {
+    when(() => bloc.state).thenReturn(
+      CameraHomeState(
+        viewMode: CameraHomeViewMode.capturePreview,
+        draft: CaptureDraftState(bytes: _samplePngBytes, fileName: 'shot.png'),
+      ),
+    );
+    await tester.pumpWidget(
+      wrapWidget(tester, const CameraHomePage(), size: const Size(320, 640)),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Thêm tiêu đề…'));
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+
+    expect(tester.getSize(find.byKey(const ValueKey('camera-photo-stage'))).width, 320);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('download saves draft bytes without publishing or discarding the draft',
+      (tester) async {
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('gal');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+
+      return call.method == 'hasAccess' || call.method == 'requestAccess' ? true : null;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    when(() => bloc.state).thenReturn(
+      CameraHomeState(
+        viewMode: CameraHomeViewMode.capturePreview,
+        draft: CaptureDraftState(bytes: _samplePngBytes, fileName: 'shot.png'),
+      ),
+    );
+
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tải ảnh xuống'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    final saved = calls.singleWhere((call) => call.method == 'putImageBytes');
+    expect(saved.arguments['bytes'], _samplePngBytes);
+    expect(saved.arguments['name'], 'shot');
+    expect(find.text('Đã lưu ảnh vào thư viện'), findsOneWidget);
+    expect(find.text('Gửi đến...'), findsOneWidget);
+    verifyNever(() => bloc.add(const CameraMomentPublished()));
+    verifyNever(() => bloc.add(const CameraDraftRetakePressed()));
+  });
+
+  testWidgets('download permission denial keeps the draft available for retry', (tester) async {
+    const channel = MethodChannel('gal');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'ACCESS_DENIED');
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    when(() => bloc.state).thenReturn(
+      CameraHomeState(
+        viewMode: CameraHomeViewMode.capturePreview,
+        draft: CaptureDraftState(bytes: _samplePngBytes, fileName: 'shot.png'),
+      ),
+    );
+
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tải ảnh xuống'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.textContaining('Chưa có quyền lưu ảnh.'), findsOneWidget);
+    expect(find.byTooltip('Tải ảnh xuống'), findsOneWidget);
+    expect(find.text('Thêm tiêu đề…'), findsOneWidget);
+    verifyNever(() => bloc.add(const CameraDraftRetakePressed()));
+  });
+
+  testWidgets('feed mode renders header controls, 3D axis switch, and swipes right back to Home',
       (tester) async {
     const account = Account(id: 'me-1', displayName: 'Tôi');
     const friendPhoto = PhotoPlacement(
@@ -145,14 +362,27 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(wrapWidget(const CameraHomePage()));
+    await tester.pumpWidget(wrapWidget(tester, const CameraHomePage()));
     await tester.pump();
 
+    expect(find.byTooltip('Về chụp ảnh'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(KeoAppHeader),
+        matching: find.byType(KeoFriendsPill),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Trục X'), findsOneWidget);
     expect(find.text('Trục Y'), findsOneWidget);
     expect(find.text('Gửi lời nhắn…'), findsOneWidget);
 
     await tester.tap(find.text('Trục Y'));
     verify(() => bloc.add(const FeedAxisChanged(axis: SpringAxis.y))).called(1);
+
+    await tester.drag(find.text('Trà chiều'), const Offset(180, 0));
+    verify(
+      () => bloc.add(const CameraHomeViewModeChanged(mode: CameraHomeViewMode.cameraIdle)),
+    ).called(1);
   });
 }

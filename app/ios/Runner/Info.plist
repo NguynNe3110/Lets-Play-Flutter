@@ -52,6 +52,8 @@
 		<string>To capture photos to check in or check out</string>
 		<!-- <key>NSMicrophoneUsageDescription</key>
 		<string>To record videos to check in or check out</string> -->
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Lưu ảnh khoảnh khắc vào thư viện ảnh của bạn.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>App needs access to photo lib to check in or check out</string>
 		<key>NSLocationWhenInUseUsageDescription</key>

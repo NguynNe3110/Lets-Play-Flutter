@@ -91,6 +91,21 @@ abstract class CameraDraftQuickFriendToggled extends CameraHomeEvent
 }
 
 @freezed
+abstract class CameraDraftAllFriendsToggled extends CameraHomeEvent
+    with _$CameraDraftAllFriendsToggled {
+  const CameraDraftAllFriendsToggled._();
+
+  const factory CameraDraftAllFriendsToggled() = _CameraDraftAllFriendsToggled;
+}
+
+@freezed
+abstract class CameraDraftRoomToggled extends CameraHomeEvent with _$CameraDraftRoomToggled {
+  const CameraDraftRoomToggled._();
+
+  const factory CameraDraftRoomToggled({required String roomId}) = _CameraDraftRoomToggled;
+}
+
+@freezed
 abstract class CameraDraftRetakePressed extends CameraHomeEvent
     with _$CameraDraftRetakePressed {
   const CameraDraftRetakePressed._();

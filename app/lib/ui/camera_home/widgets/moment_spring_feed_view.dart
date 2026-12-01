@@ -61,23 +61,39 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
         _buildTopControls(items.length),
         Expanded(
           child: items.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(Dimens.d24.responsive()),
-                    child: AppEmptyState(
-                      icon: KeoIconType.camera,
-                      title: 'Chưa có khoảnh khắc nào',
-                      description: 'Hãy chụp tấm ảnh đầu tiên hoặc đổi bộ lọc tác giả.',
-                      action: AppButton(
-                        label: 'Quay lại camera',
-                        variant: AppButtonVariant.primary,
-                        onPressed: widget.onBackToCamera,
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragEnd: (details) {
+                    if ((details.primaryVelocity ?? 0) > 280) {
+                      widget.onBackToCamera();
+                    }
+                  },
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(Dimens.d24.responsive()),
+                      child: AppEmptyState(
+                        icon: KeoIconType.camera,
+                        title: 'Chưa có khoảnh khắc nào',
+                        description: 'Hãy chụp tấm ảnh đầu tiên hoặc đổi bộ lọc tác giả.',
+                        action: AppButton(
+                          label: 'Quay lại camera',
+                          variant: AppButtonVariant.primary,
+                          onPressed: widget.onBackToCamera,
+                        ),
                       ),
                     ),
                   ),
                 )
               : widget.state.isFeedGrid
-                  ? _buildGridFeed(items)
+                  ? GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragEnd: (details) {
+                        if ((details.primaryVelocity ?? 0) > 280) {
+                          widget.onBackToCamera();
+                        }
+                      },
+                      child: _buildGridFeed(items),
+                    )
                   : _buildSpringHelixFeed(context, colors, items, activeIndex),
         ),
       ],
@@ -85,7 +101,9 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
   }
 
   Widget _buildTopControls(int totalCount) {
-    final authorLabel = _resolveAuthorFilterLabel();
+    if (totalCount == 0) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -94,51 +112,31 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
         Dimens.d16.responsive(),
         Dimens.d8.responsive(),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              AppIconButton(
-                icon: KeoIconType.back,
-                variant: AppIconButtonVariant.surface,
-                size: Dimens.d40.responsive(),
-                tooltip: 'Về camera',
-                onPressed: widget.onBackToCamera,
+          if (!widget.state.isFeedGrid)
+            Expanded(
+              child: AppSegmentedControl<SpringAxis>(
+                selectedValue: widget.state.springAxis,
+                onChanged: widget.onAxisChanged,
+                items: const [
+                  AppSegmentItem(value: SpringAxis.x, label: 'Trục X'),
+                  AppSegmentItem(value: SpringAxis.y, label: 'Trục Y'),
+                ],
               ),
-              SizedBox(width: Dimens.d10.responsive()),
-              KeoFriendsPill(
-                label: authorLabel,
-                onPressed: widget.onOpenAuthorFilter,
-              ),
-              const Spacer(),
-              AppIconButton(
-                icon: widget.state.isFeedGrid ? KeoIconType.camera : KeoIconType.grid,
-                variant: widget.state.isFeedGrid
-                    ? AppIconButtonVariant.pale
-                    : AppIconButtonVariant.surface,
-                size: Dimens.d40.responsive(),
-                tooltip: widget.state.isFeedGrid ? 'Xem dạng 3D' : 'Xem dạng lưới',
-                onPressed: widget.onGridToggled,
-              ),
-            ],
+            )
+          else
+            const Spacer(),
+          SizedBox(width: Dimens.d10.responsive()),
+          AppIconButton(
+            icon: widget.state.isFeedGrid ? KeoIconType.camera : KeoIconType.grid,
+            variant: widget.state.isFeedGrid
+                ? AppIconButtonVariant.pale
+                : AppIconButtonVariant.surface,
+            size: Dimens.d40.responsive(),
+            tooltip: widget.state.isFeedGrid ? 'Xem dạng 3D' : 'Xem dạng lưới',
+            onPressed: widget.onGridToggled,
           ),
-          if (!widget.state.isFeedGrid && totalCount > 0) ...[
-            SizedBox(height: Dimens.d10.responsive()),
-            Row(
-              children: [
-                Expanded(
-                  child: AppSegmentedControl<SpringAxis>(
-                    selectedValue: widget.state.springAxis,
-                    onChanged: widget.onAxisChanged,
-                    items: const [
-                      AppSegmentItem(value: SpringAxis.x, label: 'Trục X'),
-                      AppSegmentItem(value: SpringAxis.y, label: 'Trục Y'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -196,7 +194,11 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
                 activeIndex: activeIndex,
                 maxIndex: items.length - 1,
               )
-          : null,
+          : (details) {
+              if ((details.primaryVelocity ?? 0) > 280) {
+                widget.onBackToCamera();
+              }
+            },
       onVerticalDragUpdate: widget.state.springAxis == SpringAxis.y
           ? (details) {
               setState(() {
@@ -223,9 +225,13 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  final maxByHeight = math.max(
+                    Dimens.d80.responsive(),
+                    constraints.maxHeight - Dimens.d56.responsive(),
+                  );
                   final cardWidth = math.min(
                     constraints.maxWidth * 0.9,
-                    Dimens.d320.responsive(),
+                    math.min(Dimens.d320.responsive(), maxByHeight),
                   );
 
                   return Stack(
@@ -412,22 +418,10 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
     if (moved > 55 || velocity > 320) {
       if (activeIndex > 0) {
         widget.onIndexChanged(activeIndex - 1);
+      } else {
+        widget.onBackToCamera();
       }
     }
-  }
-
-  String _resolveAuthorFilterLabel() {
-    final filterId = widget.state.authorFilterId;
-    if (filterId == null || filterId.isEmpty) {
-      return 'Mọi người';
-    }
-    for (final p in widget.state.feed) {
-      if (p.author.id == filterId) {
-        return p.author.displayName;
-      }
-    }
-
-    return 'Đã lọc';
   }
 
   String _formatTimeAgo(DateTime? parsed) {
