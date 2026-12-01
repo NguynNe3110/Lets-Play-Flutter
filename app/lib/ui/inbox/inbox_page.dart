@@ -134,7 +134,7 @@ class _InboxPageState extends BasePageState<InboxPage, InboxBloc> {
                 _buildBody(context, colors, state),
                 Positioned(
                   right: Dimens.d20.responsive(),
-                  bottom: Dimens.d104.responsive(),
+                  bottom: FloatingBottomNav.fabBottomOffset(context),
                   child: Material(
                     color: colors.primaryColor,
                     shape: const CircleBorder(),
@@ -200,7 +200,12 @@ class _InboxPageState extends BasePageState<InboxPage, InboxBloc> {
       child: state.conversations.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.only(bottom: Dimens.d120.responsive()),
+              padding: EdgeInsets.only(
+                bottom: FloatingBottomNav.scrollBottomPadding(
+                  context,
+                  extra: Dimens.d76.responsive(),
+                ),
+              ),
               children: [
                 AppEmptyState(
                   icon: KeoIconType.chat,
@@ -221,7 +226,10 @@ class _InboxPageState extends BasePageState<InboxPage, InboxBloc> {
                 Dimens.d16.responsive(),
                 Dimens.d8.responsive(),
                 Dimens.d16.responsive(),
-                Dimens.d120.responsive(),
+                FloatingBottomNav.scrollBottomPadding(
+                  context,
+                  extra: Dimens.d76.responsive(),
+                ),
               ),
               itemCount: state.conversations.length,
               separatorBuilder: (_, _) => Divider(

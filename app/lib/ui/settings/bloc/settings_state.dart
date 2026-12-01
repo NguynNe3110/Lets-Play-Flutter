@@ -14,6 +14,7 @@ abstract class SettingsState extends BaseBlocState with _$SettingsState {
     @Default(false) bool isLoggedIn,
     @Default(<Friend>[]) List<Friend> friends,
     @Default(<FriendRequest>[]) List<FriendRequest> incomingRequests,
+    @Default(<FriendRequest>[]) List<FriendRequest> outgoingRequests,
     @Default(<BlockedUser>[]) List<BlockedUser> blockedUsers,
     @Default(true) bool isLoading,
     @Default(false) bool isSubmitting,

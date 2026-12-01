@@ -1,8 +1,15 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:app/app.dart';
 import 'package:app/ui/camera_home/bloc/camera_home_bloc.dart';
 import 'package:app/ui/camera_home/bloc/camera_home_event.dart';
 import 'package:app/ui/camera_home/bloc/camera_home_state.dart';
+import 'package:app/ui/camera_home/camera_device_helper.dart';
+import 'package:app/ui/camera_home/widgets/camera_home_sheets.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:camera/camera.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +26,104 @@ class _MockAppNavigator extends Mock implements AppNavigator {}
 class _MockAppBloc extends MockBloc<AppEvent, AppState> implements AppBloc {}
 
 class _MockCommonBloc extends MockBloc<CommonEvent, CommonState> implements CommonBloc {}
+
+class _FakeCameraControllerHandle implements CameraControllerHandle {
+  _FakeCameraControllerHandle({this.initCompleter});
+
+  final Completer<void>? initCompleter;
+  bool _initialized = false;
+  bool disposed = false;
+  FlashMode _flashMode = FlashMode.auto;
+  final List<FlashMode> setFlashCalls = [];
+
+  @override
+  bool get isInitialized => _initialized && !disposed;
+
+  @override
+  Size? get previewSize => const Size(1280, 720);
+
+  @override
+  FlashMode get flashMode => _flashMode;
+
+  @override
+  Future<void> initialize() async {
+    if (initCompleter != null) {
+      await initCompleter!.future;
+    }
+    _initialized = true;
+  }
+
+  @override
+  Future<void> setFlashMode(FlashMode mode) async {
+    _flashMode = mode;
+    setFlashCalls.add(mode);
+  }
+
+  @override
+  Future<Uint8List> takePictureBytes() async => _samplePngBytes;
+
+  @override
+  Widget buildPreview() => const ColoredBox(
+        key: Key('fake-camera-preview'),
+        color: Colors.black,
+      );
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    _initialized = false;
+  }
+}
+
+class _FakeCameraDeviceHelper extends CameraDeviceHelper {
+  _FakeCameraDeviceHelper();
+
+  Completer<void>? nextInitCompleter;
+  final List<_FakeCameraControllerHandle> createdControllers = [];
+
+  int get activeControllerCount =>
+      createdControllers.where((c) => c.isInitialized && !c.disposed).length;
+
+  @override
+  Future<List<CameraDescription>> getAvailableCameras() async => const [
+        CameraDescription(
+          name: '0',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 90,
+        ),
+      ];
+
+  @override
+  CameraControllerHandle createController(CameraDescription description) {
+    final handle = _FakeCameraControllerHandle(initCompleter: nextInitCompleter);
+    nextInitCompleter = null;
+    createdControllers.add(handle);
+    return handle;
+  }
+}
+
+class _FakeTabsRouter extends ChangeNotifier implements TabsRouter {
+  _FakeTabsRouter({int initialIndex = 0}) : _activeIndex = initialIndex;
+
+  int _activeIndex;
+
+  @override
+  int get activeIndex => _activeIndex;
+
+  @override
+  void setActiveIndex(int index, {bool notify = true}) {
+    if (_activeIndex == index) {
+      return;
+    }
+    _activeIndex = index;
+    if (notify) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 // Minimal valid 1x1 transparent PNG.
 final _samplePngBytes = Uint8List.fromList(<int>[
@@ -112,7 +217,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('0 bạn bè'), findsOneWidget);
+    expect(find.text('0 bạn bè · Kết bạn'), findsOneWidget);
     expect(find.byTooltip('Tải ảnh xuống'), findsNothing);
     expect(tester.getSize(find.byKey(const ValueKey('camera-photo-stage'))).width, 390);
     expect(find.text('Keo'), findsNothing);
@@ -198,6 +303,20 @@ void main() {
     expect(tester.getCenter(all).dx, closeTo(195, 1));
     expect(tester.getCenter(room).dx, lessThan(tester.getCenter(all).dx));
     expect(tester.getCenter(friend).dx, greaterThan(tester.getCenter(all).dx));
+
+    // Default draft selects "Tất cả" and leaves room albums unselected.
+    expect(tester.getSemantics(all).flagsCollection.isSelected, ui.Tristate.isTrue);
+    expect(tester.getSemantics(room).flagsCollection.isSelected, ui.Tristate.isFalse);
+
+    // Room album uses terracotta/orange styling distinct from friends' green styling.
+    final roomLabel = tester.widget<Text>(
+      find.descendant(of: room, matching: find.text('Đà Lạt')),
+    );
+    final allLabel = tester.widget<Text>(
+      find.descendant(of: all, matching: find.text('Tất cả')),
+    );
+    expect(roomLabel.style?.color, AppColors.defaultAppColor.onPeachColor);
+    expect(allLabel.style?.color, AppColors.defaultAppColor.primaryColor);
 
     await tester.tap(all);
     await tester.tap(room);
@@ -384,5 +503,214 @@ void main() {
     verify(
       () => bloc.add(const CameraHomeViewModeChanged(mode: CameraHomeViewMode.cameraIdle)),
     ).called(1);
+  });
+
+  testWidgets(
+      'camera initializes with FlashMode.off, keeps stage rect steady on capture, releases on preview/tab switch, and blocks stale init',
+      (tester) async {
+    final stateController = StreamController<CameraHomeState>.broadcast();
+    addTearDown(stateController.close);
+    var currentState = const CameraHomeState(viewMode: CameraHomeViewMode.cameraIdle);
+    when(() => bloc.state).thenAnswer((_) => currentState);
+    whenListen(bloc, stateController.stream, initialState: currentState);
+
+    void setStateAndEmit(CameraHomeState next) {
+      currentState = next;
+      stateController.add(next);
+    }
+
+    when(() => bloc.add(any())).thenAnswer((invocation) {
+      final event = invocation.positionalArguments.first as CameraHomeEvent;
+      if (event is CameraDraftCaptured) {
+        setStateAndEmit(
+          currentState.copyWith(
+            viewMode: CameraHomeViewMode.capturePreview,
+            draft: CaptureDraftState(
+              bytes: event.bytes,
+              fileName: event.fileName,
+              caption: 'Giữ nháp',
+            ),
+          ),
+        );
+      } else if (event is CameraDraftRetakePressed) {
+        setStateAndEmit(
+          currentState.copyWith(
+            viewMode: CameraHomeViewMode.cameraIdle,
+            draft: null,
+          ),
+        );
+      }
+    });
+
+    final helper = _FakeCameraDeviceHelper();
+    final tabsRouter = _FakeTabsRouter(initialIndex: 0);
+    addTearDown(tabsRouter.dispose);
+
+    await tester.pumpWidget(
+      wrapWidget(
+        tester,
+        TabsRouterScope(
+          controller: tabsRouter,
+          stateHash: 0,
+          child: CameraHomePage(deviceHelper: helper),
+        ),
+        size: const Size(390, 640),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(helper.createdControllers.length, 1);
+    expect(helper.activeControllerCount, 1);
+    expect(helper.createdControllers.first.setFlashCalls, [FlashMode.off]);
+    expect(find.byKey(const Key('fake-camera-preview')), findsOneWidget);
+
+    final idleStageRect = tester.getRect(find.byKey(const ValueKey('camera-photo-stage')));
+
+    // Capture photo -> preview keeps exact same stage rect and disposes camera after frame.
+    await tester.tap(find.bySemanticsLabel('Chụp ảnh'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(Image), findsOneWidget);
+    final previewStageRect = tester.getRect(find.byKey(const ValueKey('camera-photo-stage')));
+    expect(previewStageRect, idleStageRect);
+    expect(helper.activeControllerCount, 0);
+    expect(helper.createdControllers.first.disposed, isTrue);
+
+    // Switch tab away and back while previewing -> keeps draft & caption, camera remains off.
+    tabsRouter.setActiveIndex(1);
+    await tester.pump();
+    tabsRouter.setActiveIndex(0);
+    await tester.pump();
+    expect(find.text('Giữ nháp'), findsOneWidget);
+    expect(helper.activeControllerCount, 0);
+
+    // Retake -> re-activates camera on Home tab.
+    await tester.tap(find.byTooltip('Chụp lại'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(helper.createdControllers.length, 2);
+    expect(helper.activeControllerCount, 1);
+
+    // App backgrounded -> releases camera; resumed -> re-activates only when on Home cameraIdle.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(helper.activeControllerCount, 0);
+
+    // Race condition: start pending init on resume, switch tab before init finishes -> stale controller disposed.
+    final pendingInit = Completer<void>();
+    helper.nextInitCompleter = pendingInit;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    tabsRouter.setActiveIndex(1);
+    await tester.pump();
+    pendingInit.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(helper.activeControllerCount, 0);
+    expect(helper.createdControllers.last.disposed, isTrue);
+  });
+
+  testWidgets('showFriendsAndRequestsSheet copies account code, updates live via Bloc, and handles guest login CTA',
+      (tester) async {
+    String? copiedText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copiedText = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final stateController = StreamController<CameraHomeState>.broadcast();
+    addTearDown(stateController.close);
+    var currentState = const CameraHomeState(
+      isAuthenticated: true,
+      account: Account(id: 'acc-A-1234', displayName: 'Minh Anh'),
+    );
+    when(() => bloc.state).thenAnswer((_) => currentState);
+    whenListen(bloc, stateController.stream, initialState: currentState);
+
+    await tester.pumpWidget(
+      wrapWidget(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => showFriendsAndRequestsSheet(
+                  context: context,
+                  bloc: bloc,
+                ),
+                child: const Text('Mở bạn bè'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Mở bạn bè'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mã kết bạn của bạn'), findsOneWidget);
+    expect(find.text('acc-A-1234'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('copy-friend-code-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(copiedText, 'acc-A-1234');
+    expect(find.text('Đã sao chép mã kết bạn.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('friend-code-input')), 'acc-B-5678');
+    await tester.tap(find.byKey(const Key('send-friend-request-button')));
+    verify(() => bloc.add(const FriendRequestSent(targetAccountId: 'acc-B-5678'))).called(1);
+
+    // Emit live update while sheet is open -> outgoing and friend appear immediately.
+    currentState = currentState.copyWith(
+      friendRequestSuccessMessage: 'Đã gửi lời mời kết bạn!',
+      friendRequests: const FriendRequests(
+        outgoing: [
+          FriendRequest(
+            id: 'req-1',
+            receiverAccountId: 'acc-B-5678',
+            receiverDisplayName: 'Tuấn',
+          ),
+        ],
+      ),
+      friends: const [
+        Friend(accountId: 'acc-C-9999', displayName: 'Lan'),
+      ],
+    );
+    stateController.add(currentState);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Đã gửi lời mời kết bạn!'), findsOneWidget);
+    expect(find.text('Lời mời đã gửi (1)'), findsOneWidget);
+    expect(find.text('Tuấn'), findsOneWidget);
+    expect(find.text('Bạn bè (1)'), findsOneWidget);
+    expect(find.text('Lan'), findsOneWidget);
+
+    // Dismiss top banner timer cleanly before test ends.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Unauthenticated state without account shows login CTA.
+    when(() => navigator.push(const AppRouteInfo.login())).thenAnswer((_) async => null);
+    currentState = const CameraHomeState(isAuthenticated: false, account: null);
+    when(() => bloc.state).thenReturn(currentState);
+    stateController.add(currentState);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byKey(const Key('friend-code-login-button')));
+    await tester.pumpAndSettle();
+    verify(() => navigator.push(const AppRouteInfo.login())).called(1);
   });
 }

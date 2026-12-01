@@ -1,9 +1,12 @@
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 
 import '../../../app.dart';
 import '../bloc/camera_home_bloc.dart';
 import '../bloc/camera_home_event.dart';
+import '../bloc/camera_home_state.dart';
 import 'moment_spring_feed_view.dart';
 
 Future<void> showFriendsAndRequestsSheet({
@@ -11,149 +14,243 @@ Future<void> showFriendsAndRequestsSheet({
   required CameraHomeBloc bloc,
 }) {
   final targetController = TextEditingController();
+  bloc.add(const FriendRequestFeedbackCleared());
 
   return showKeoBottomSheet<void>(
     context: context,
-    title: 'Danh sách bạn bè',
-    child: StatefulBuilder(
-      builder: (context, setModalState) {
-        final state = bloc.state;
-        final colors = AppColors.of(context);
+    title: 'Bạn bè & kết bạn',
+    child: BlocProvider<CameraHomeBloc>.value(
+      value: bloc,
+      child: BlocConsumer<CameraHomeBloc, CameraHomeState>(
+        listenWhen: (previous, current) =>
+            previous.friendRequestSuccessMessage !=
+                current.friendRequestSuccessMessage &&
+            current.friendRequestSuccessMessage.isNotEmpty,
+        listener: (context, state) {
+          targetController.clear();
+        },
+        builder: (sheetContext, state) {
+          final colors = AppColors.of(sheetContext);
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    controller: targetController,
-                    hintText: 'Nhập mã tài khoản để kết bạn...',
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FriendCodeCard(
+                account: state.account,
+                isAuthenticated: state.isAuthenticated,
+                onLoginPressed: () {
+                  Navigator.of(sheetContext, rootNavigator: true).pop();
+                  if (GetIt.instance.isRegistered<AppNavigator>()) {
+                    GetIt.instance.get<AppNavigator>().push(const AppRouteInfo.login());
+                  }
+                },
+              ),
+              SizedBox(height: Dimens.d14.responsive()),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      key: const Key('friend-code-input'),
+                      controller: targetController,
+                      hintText: 'Nhập mã kết bạn của bạn bè...',
+                      enabled: !state.isSendingFriendRequest,
+                      textInputAction: TextInputAction.send,
+                      onChanged: (_) {
+                        if (state.friendRequestErrorMessage.isNotEmpty ||
+                            state.friendRequestSuccessMessage.isNotEmpty) {
+                          bloc.add(const FriendRequestFeedbackCleared());
+                        }
+                      },
+                      onSubmitted: (value) {
+                        bloc.add(FriendRequestSent(targetAccountId: value));
+                      },
+                    ),
+                  ),
+                  SizedBox(width: Dimens.d8.responsive()),
+                  AppButton(
+                    key: const Key('send-friend-request-button'),
+                    label: state.isSendingFriendRequest ? 'Đang gửi…' : 'Gửi',
+                    size: AppButtonSize.small,
+                    isLoading: state.isSendingFriendRequest,
+                    onPressed: state.isSendingFriendRequest
+                        ? null
+                        : () {
+                            bloc.add(
+                              FriendRequestSent(
+                                targetAccountId: targetController.text,
+                              ),
+                            );
+                          },
+                  ),
+                ],
+              ),
+              if (state.friendRequestErrorMessage.isNotEmpty) ...[
+                SizedBox(height: Dimens.d10.responsive()),
+                Semantics(
+                  liveRegion: true,
+                  child: AppCallout(
+                    message: state.friendRequestErrorMessage,
+                    tone: AppCalloutTone.warningPeach,
+                    icon: KeoIconType.info,
                   ),
                 ),
-                SizedBox(width: Dimens.d8.responsive()),
-                AppButton(
-                  label: 'Gửi',
-                  size: AppButtonSize.small,
-                  onPressed: () {
-                    final target = targetController.text.trim();
-                    if (target.isEmpty) {
-                      return;
-                    }
-                    bloc.add(FriendRequestSent(targetAccountId: target));
-                    targetController.clear();
-                    setModalState(() {});
-                  },
+              ] else if (state.friendRequestSuccessMessage.isNotEmpty) ...[
+                SizedBox(height: Dimens.d10.responsive()),
+                Semantics(
+                  liveRegion: true,
+                  child: AppCallout(
+                    message: state.friendRequestSuccessMessage,
+                    tone: AppCalloutTone.infoGreen,
+                    icon: KeoIconType.check,
+                  ),
                 ),
               ],
-            ),
-            if (state.friendRequests.incoming.isNotEmpty) ...[
+              if (state.friendRequests.incoming.isNotEmpty) ...[
+                SizedBox(height: Dimens.d16.responsive()),
+                Text(
+                  'Lời mời đang chờ (${state.friendRequests.incoming.length})',
+                  style: AppTextStyles.subStrong(color: colors.primaryTextColor),
+                ),
+                SizedBox(height: Dimens.d8.responsive()),
+                for (final req in state.friendRequests.incoming)
+                  AppListRow(
+                    title: req.senderDisplayName.isEmpty
+                        ? req.senderAccountId
+                        : req.senderDisplayName,
+                    subtitle: 'Muốn kết bạn với bạn',
+                    leading: AppAvatar(
+                      name: req.senderDisplayName.isEmpty ? 'U' : req.senderDisplayName,
+                      size: AppAvatarSize.small,
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIconButton(
+                          icon: KeoIconType.check,
+                          variant: AppIconButtonVariant.pale,
+                          size: Dimens.d44.responsive(),
+                          tooltip: 'Chấp nhận',
+                          onPressed: state.isRespondingFriendRequest
+                              ? null
+                              : () {
+                                  bloc.add(
+                                    FriendRequestResponded(
+                                      requestId: req.id,
+                                      accept: true,
+                                    ),
+                                  );
+                                },
+                        ),
+                        SizedBox(width: Dimens.d6.responsive()),
+                        AppIconButton(
+                          icon: KeoIconType.close,
+                          variant: AppIconButtonVariant.surface,
+                          size: Dimens.d44.responsive(),
+                          tooltip: 'Từ chối',
+                          onPressed: state.isRespondingFriendRequest
+                              ? null
+                              : () {
+                                  bloc.add(
+                                    FriendRequestResponded(
+                                      requestId: req.id,
+                                      accept: false,
+                                    ),
+                                  );
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              if (state.friendRequests.outgoing.isNotEmpty) ...[
+                SizedBox(height: Dimens.d16.responsive()),
+                Text(
+                  'Lời mời đã gửi (${state.friendRequests.outgoing.length})',
+                  style: AppTextStyles.subStrong(color: colors.primaryTextColor),
+                ),
+                SizedBox(height: Dimens.d8.responsive()),
+                for (final req in state.friendRequests.outgoing)
+                  AppListRow(
+                    title: req.receiverDisplayName.isEmpty
+                        ? req.receiverAccountId
+                        : req.receiverDisplayName,
+                    subtitle: 'Đang chờ đồng ý',
+                    leading: AppAvatar(
+                      name: req.receiverDisplayName.isEmpty ? 'U' : req.receiverDisplayName,
+                      size: AppAvatarSize.small,
+                    ),
+                    trailing: const AppPill(
+                      label: 'Đã gửi',
+                      tone: AppPillTone.neutral,
+                    ),
+                  ),
+              ],
               SizedBox(height: Dimens.d16.responsive()),
               Text(
-                'Lời mời đang chờ (${state.friendRequests.incoming.length})',
+                'Bạn bè (${state.friends.length})',
                 style: AppTextStyles.subStrong(color: colors.primaryTextColor),
               ),
               SizedBox(height: Dimens.d8.responsive()),
-              for (final req in state.friendRequests.incoming)
-                AppListRow(
-                  title: req.senderDisplayName.isEmpty
-                      ? req.senderAccountId
-                      : req.senderDisplayName,
-                  subtitle: 'Muốn kết bạn với bạn',
-                  leading: AppAvatar(
-                    name: req.senderDisplayName.isEmpty ? 'U' : req.senderDisplayName,
-                    size: AppAvatarSize.small,
+              if (state.friends.isEmpty)
+                const AppEmptyState(
+                  icon: KeoIconType.users,
+                  title: 'Chưa có bạn bè nào',
+                  description:
+                      'Sao chép mã của bạn ở trên hoặc nhập mã của bạn bè để gửi lời mời.',
+                )
+              else
+                for (final friend in state.friends)
+                  AppListRow(
+                    title: friend.displayName,
+                    subtitle: friend.email.isEmpty ? 'Bạn bè' : friend.email,
+                    leading: AppAvatar(
+                      name: friend.displayName,
+                      imageUrl: friend.avatarUrl,
+                      size: AppAvatarSize.small,
+                    ),
+                    trailing: AppIconButton(
+                      icon: KeoIconType.lock,
+                      variant: AppIconButtonVariant.ghost,
+                      size: Dimens.d44.responsive(),
+                      tooltip: 'Chặn',
+                      onPressed: () {
+                        bloc.add(UserBlockUpdated(userId: friend.accountId, block: true));
+                      },
+                    ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppIconButton(
-                        icon: KeoIconType.check,
-                        variant: AppIconButtonVariant.pale,
-                        size: Dimens.d36.responsive(),
-                        tooltip: 'Chấp nhận',
-                        onPressed: () {
-                          bloc.add(FriendRequestResponded(requestId: req.id, accept: true));
-                          setModalState(() {});
-                        },
-                      ),
-                      SizedBox(width: Dimens.d6.responsive()),
-                      AppIconButton(
-                        icon: KeoIconType.close,
-                        variant: AppIconButtonVariant.surface,
-                        size: Dimens.d36.responsive(),
-                        tooltip: 'Từ chối',
-                        onPressed: () {
-                          bloc.add(FriendRequestResponded(requestId: req.id, accept: false));
-                          setModalState(() {});
-                        },
-                      ),
-                    ],
-                  ),
+              if (state.blockedUsers.isNotEmpty) ...[
+                SizedBox(height: Dimens.d16.responsive()),
+                Text(
+                  'Đã chặn (${state.blockedUsers.length})',
+                  style: AppTextStyles.subStrong(color: colors.tertiaryTextColor),
                 ),
+                SizedBox(height: Dimens.d8.responsive()),
+                for (final blocked in state.blockedUsers)
+                  AppListRow(
+                    title: blocked.blockedDisplayName.isEmpty
+                        ? blocked.blockedAccountId
+                        : blocked.blockedDisplayName,
+                    subtitle: 'Đang chặn',
+                    trailing: AppButton(
+                      label: 'Bỏ chặn',
+                      variant: AppButtonVariant.outline,
+                      size: AppButtonSize.small,
+                      onPressed: () {
+                        bloc.add(
+                          UserBlockUpdated(
+                            userId: blocked.blockedAccountId,
+                            block: false,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
             ],
-            SizedBox(height: Dimens.d16.responsive()),
-            Text(
-              'Bạn bè (${state.friends.length})',
-              style: AppTextStyles.subStrong(color: colors.primaryTextColor),
-            ),
-            SizedBox(height: Dimens.d8.responsive()),
-            if (state.friends.isEmpty)
-              const AppEmptyState(
-                icon: KeoIconType.users,
-                title: 'Chưa có bạn bè nào',
-                description: 'Hãy gửi lời mời kết bạn hoặc tham gia phòng.',
-              )
-            else
-              for (final friend in state.friends)
-                AppListRow(
-                  title: friend.displayName,
-                  subtitle: friend.email.isEmpty ? 'Bạn bè' : friend.email,
-                  leading: AppAvatar(
-                    name: friend.displayName,
-                    imageUrl: friend.avatarUrl,
-                    size: AppAvatarSize.small,
-                  ),
-                  trailing: AppIconButton(
-                    icon: KeoIconType.lock,
-                    variant: AppIconButtonVariant.ghost,
-                    size: Dimens.d36.responsive(),
-                    tooltip: 'Chặn',
-                    onPressed: () {
-                      bloc.add(UserBlockUpdated(userId: friend.accountId, block: true));
-                      Navigator.of(context, rootNavigator: true).pop();
-                    },
-                  ),
-                ),
-            if (state.blockedUsers.isNotEmpty) ...[
-              SizedBox(height: Dimens.d16.responsive()),
-              Text(
-                'Đã chặn (${state.blockedUsers.length})',
-                style: AppTextStyles.subStrong(color: colors.tertiaryTextColor),
-              ),
-              SizedBox(height: Dimens.d8.responsive()),
-              for (final blocked in state.blockedUsers)
-                AppListRow(
-                  title: blocked.blockedDisplayName.isEmpty
-                      ? blocked.blockedAccountId
-                      : blocked.blockedDisplayName,
-                  subtitle: 'Đang chặn',
-                  trailing: AppButton(
-                    label: 'Bỏ chặn',
-                    variant: AppButtonVariant.outline,
-                    size: AppButtonSize.small,
-                    onPressed: () {
-                      bloc.add(
-                        UserBlockUpdated(userId: blocked.blockedAccountId, block: false),
-                      );
-                      Navigator.of(context, rootNavigator: true).pop();
-                    },
-                  ),
-                ),
-            ],
-          ],
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }
@@ -164,7 +261,7 @@ Future<void> showCaptureDestinationsSheet({
 }) {
   final draft = bloc.state.draft;
   var personalEnabled = draft?.personalEnabled ?? true;
-  var audienceMode = draft?.audienceMode ?? PersonalAudienceMode.owner;
+  var audienceMode = draft?.audienceMode ?? PersonalAudienceMode.allFriendsSnapshot;
   final selectedFriendIds = List<String>.from(draft?.selectedFriendIds ?? const <String>[]);
   var roomId = draft?.roomId;
 

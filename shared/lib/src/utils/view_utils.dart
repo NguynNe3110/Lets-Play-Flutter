@@ -11,18 +11,14 @@ class ViewUtils {
     String message, {
     Duration? duration,
     Color? backgroundColor,
+    Color? foregroundColor,
   }) {
-    final messengerState = ScaffoldMessenger.maybeOf(context);
-    if (messengerState == null) {
-      return;
-    }
-    messengerState.hideCurrentSnackBar();
-    messengerState.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: duration ?? DurationConstants.defaultSnackBarDuration,
-        backgroundColor: backgroundColor,
-      ),
+    TopBannerMessenger.show(
+      context,
+      message,
+      duration: duration ?? DurationConstants.defaultSnackBarDuration,
+      backgroundColor: backgroundColor,
+      foregroundColor: foregroundColor,
     );
   }
 

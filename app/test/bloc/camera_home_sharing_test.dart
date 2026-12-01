@@ -70,11 +70,15 @@ void main() {
       ..exceptionMessageMapper = const ExceptionMessageMapper();
   });
 
-  CameraHomeState initialState() => CameraHomeState(
+  CameraHomeState initialState({
+    PersonalAudienceMode audienceMode = PersonalAudienceMode.owner,
+  }) =>
+      CameraHomeState(
         viewMode: CameraHomeViewMode.capturePreview,
         draft: CaptureDraftState(
           bytes: Uint8List.fromList([1, 2, 3]),
           fileName: 'shot.png',
+          audienceMode: audienceMode,
           uploadedMediaAssetId: 'media-1',
         ),
         friends: const [
@@ -95,6 +99,43 @@ void main() {
 
   PublishMomentInput publishedInput() =>
       verify(() => publish.execute(captureAny())).captured.single as PublishMomentInput;
+
+  blocTest<CameraHomeBloc, CameraHomeState>(
+    'CameraDraftCaptured defaults to All friends with no room selected',
+    build: () => bloc,
+    act: (_) {
+      bloc.add(
+        CameraDraftCaptured(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          fileName: 'new.png',
+        ),
+      );
+    },
+    verify: (_) {
+      final draft = bloc.state.draft!;
+      expect(bloc.state.viewMode, CameraHomeViewMode.capturePreview);
+      expect(draft.personalEnabled, isTrue);
+      expect(draft.audienceMode, PersonalAudienceMode.allFriendsSnapshot);
+      expect(draft.selectedFriendIds, isEmpty);
+      expect(draft.roomId, isNull);
+    },
+  );
+
+  blocTest<CameraHomeBloc, CameraHomeState>(
+    'selecting a room on a new draft keeps All friends selected',
+    build: () => bloc,
+    seed: () => initialState(audienceMode: PersonalAudienceMode.allFriendsSnapshot),
+    act: (_) async {
+      await change(const CameraDraftRoomToggled(roomId: 'room-1'));
+      bloc.add(const CameraMomentPublished());
+    },
+    verify: (_) {
+      final input = publishedInput();
+      expect(input.audienceMode, PersonalAudienceMode.allFriendsSnapshot);
+      expect(input.recipientAccountIds, isEmpty);
+      expect(input.roomId, 'room-1');
+    },
+  );
 
   blocTest<CameraHomeBloc, CameraHomeState>(
     'All shares with friends and never implicitly selects a room album',

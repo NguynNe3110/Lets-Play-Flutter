@@ -148,7 +148,7 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
         Dimens.d16.responsive(),
         Dimens.d8.responsive(),
         Dimens.d16.responsive(),
-        Dimens.d120.responsive(),
+        FloatingBottomNav.scrollBottomPadding(context),
       ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
@@ -218,7 +218,7 @@ class _MomentSpringFeedViewState extends State<MomentSpringFeedView> {
           Dimens.d16.responsive(),
           Dimens.d4.responsive(),
           Dimens.d16.responsive(),
-          Dimens.d112.responsive(),
+          FloatingBottomNav.dockReservedHeight(context) + Dimens.d16.responsive(),
         ),
         child: Column(
           children: [

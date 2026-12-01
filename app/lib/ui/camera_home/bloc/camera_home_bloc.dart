@@ -50,6 +50,7 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
     on<MomentDeleted>(_onMomentDeleted);
     on<MomentPlacementAdded>(_onMomentPlacementAdded);
     on<FriendRequestSent>(_onFriendRequestSent);
+    on<FriendRequestFeedbackCleared>(_onFriendRequestFeedbackCleared);
     on<FriendRequestResponded>(_onFriendRequestResponded);
     on<UserBlockUpdated>(_onUserBlockUpdated);
   }
@@ -229,6 +230,10 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
           bytes: event.bytes,
           fileName: event.fileName,
           contentType: event.contentType ?? 'image/png',
+          personalEnabled: true,
+          audienceMode: PersonalAudienceMode.allFriendsSnapshot,
+          selectedFriendIds: const <String>[],
+          roomId: null,
         ),
         viewMode: CameraHomeViewMode.capturePreview,
         publishDone: false,
@@ -705,34 +710,157 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
     );
   }
 
+  void _onFriendRequestFeedbackCleared(
+    FriendRequestFeedbackCleared event,
+    Emitter<CameraHomeState> emit,
+  ) {
+    if (state.friendRequestErrorMessage.isEmpty &&
+        state.friendRequestSuccessMessage.isEmpty) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        friendRequestErrorMessage: '',
+        friendRequestSuccessMessage: '',
+      ),
+    );
+  }
+
   Future<void> _onFriendRequestSent(
     FriendRequestSent event,
     Emitter<CameraHomeState> emit,
   ) async {
+    if (state.isSendingFriendRequest) {
+      return;
+    }
+    final target = event.targetAccountId.trim();
+    if (target.isEmpty) {
+      emit(
+        state.copyWith(
+          friendRequestErrorMessage: 'Vui lòng nhập mã kết bạn.',
+          friendRequestSuccessMessage: '',
+        ),
+      );
+      return;
+    }
+    if (state.account != null && state.account!.id == target) {
+      emit(
+        state.copyWith(
+          friendRequestErrorMessage:
+              'Đây là mã của chính bạn. Hãy nhập mã của người bạn muốn kết bạn.',
+          friendRequestSuccessMessage: '',
+        ),
+      );
+      return;
+    }
+    if (state.friends.any((f) => f.accountId == target)) {
+      emit(
+        state.copyWith(
+          friendRequestErrorMessage: 'Hai bạn đã có trong danh sách bạn bè.',
+          friendRequestSuccessMessage: '',
+        ),
+      );
+      return;
+    }
+    if (state.friendRequests.outgoing.any((r) => r.receiverAccountId == target)) {
+      emit(
+        state.copyWith(
+          friendRequestErrorMessage:
+              'Bạn đã gửi lời mời cho tài khoản này rồi, đang chờ đồng ý.',
+          friendRequestSuccessMessage: '',
+        ),
+      );
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        isSendingFriendRequest: true,
+        friendRequestErrorMessage: '',
+        friendRequestSuccessMessage: '',
+        toastMessage: '',
+      ),
+    );
+
     await runBlocCatching(
       handleLoading: false,
-      handleError: true,
+      handleError: false,
       handleRetry: false,
       action: () async {
         await _sendFriendRequestUseCase.execute(
-          SendFriendRequestInput(targetAccountId: event.targetAccountId),
+          SendFriendRequestInput(targetAccountId: target),
         );
         if (emit.isDone) {
           return;
         }
-        emit(state.copyWith(toastMessage: 'Đã gửi lời mời kết bạn.'));
         await _loadHomeData(emit, showLoadingIndicator: false);
+        if (emit.isDone) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            isSendingFriendRequest: false,
+            friendRequestErrorMessage: '',
+            friendRequestSuccessMessage: 'Đã gửi lời mời kết bạn!',
+            toastMessage: 'Đã gửi lời mời kết bạn.',
+          ),
+        );
+      },
+      doOnError: (exception) async {
+        if (emit.isDone) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            isSendingFriendRequest: false,
+            friendRequestSuccessMessage: '',
+            friendRequestErrorMessage: _mapFriendRequestError(exception),
+          ),
+        );
       },
     );
+  }
+
+  String _mapFriendRequestError(AppException exception) {
+    if (exception is RemoteException) {
+      final serverMessage = exception.generalServerMessage?.trim();
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+      switch (exception.httpErrorCode) {
+        case 404:
+          return 'Không tìm thấy tài khoản với mã này.';
+        case 409:
+          return 'Lời mời kết bạn đã tồn tại hoặc hai bạn đã là bạn bè.';
+        case 401:
+          return 'Bạn cần đăng nhập để gửi lời mời kết bạn.';
+        case 400:
+        case 422:
+          return 'Mã kết bạn không hợp lệ.';
+      }
+    }
+
+    return exceptionMessageMapper.map(exception);
   }
 
   Future<void> _onFriendRequestResponded(
     FriendRequestResponded event,
     Emitter<CameraHomeState> emit,
   ) async {
+    if (state.isRespondingFriendRequest) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        isRespondingFriendRequest: true,
+        friendRequestErrorMessage: '',
+        toastMessage: '',
+      ),
+    );
+
     await runBlocCatching(
       handleLoading: false,
-      handleError: true,
+      handleError: false,
       handleRetry: false,
       action: () async {
         await _respondFriendRequestUseCase.execute(
@@ -744,12 +872,27 @@ class CameraHomeBloc extends BaseBloc<CameraHomeEvent, CameraHomeState> {
         if (emit.isDone) {
           return;
         }
+        await _loadHomeData(emit, showLoadingIndicator: false);
+        if (emit.isDone) {
+          return;
+        }
         emit(
           state.copyWith(
+            isRespondingFriendRequest: false,
             toastMessage: event.accept ? 'Đã kết bạn.' : 'Đã từ chối lời mời.',
           ),
         );
-        await _loadHomeData(emit, showLoadingIndicator: false);
+      },
+      doOnError: (exception) async {
+        if (emit.isDone) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            isRespondingFriendRequest: false,
+            friendRequestErrorMessage: _mapFriendRequestError(exception),
+          ),
+        );
       },
     );
   }

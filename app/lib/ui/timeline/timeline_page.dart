@@ -45,6 +45,8 @@ class _TimelinePageState extends BasePageState<TimelinePage, TimelineBloc> {
     return CommonScaffold(
       appBar: const MainTabAppBar(title: 'Thời gian'),
       body: SafeArea(
+        top: false,
+        bottom: false,
         child: BlocBuilder<TimelineBloc, TimelineState>(
           buildWhen: (previous, current) =>
               previous.isLoading != current.isLoading ||
@@ -84,7 +86,7 @@ class _TimelinePageState extends BasePageState<TimelinePage, TimelineBloc> {
                   Dimens.d20.responsive(),
                   Dimens.d12.responsive(),
                   Dimens.d20.responsive(),
-                  Dimens.d120.responsive(),
+                  FloatingBottomNav.scrollBottomPadding(context),
                 ),
                 children: [
                   Row(

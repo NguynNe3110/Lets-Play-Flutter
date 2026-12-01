@@ -21,7 +21,12 @@ import 'widgets/moment_spring_feed_view.dart';
 
 @RoutePage()
 class CameraHomePage extends StatefulWidget {
-  const CameraHomePage({super.key});
+  const CameraHomePage({
+    this.deviceHelper,
+    super.key,
+  });
+
+  final CameraDeviceHelper? deviceHelper;
 
   @override
   State<CameraHomePage> createState() => _CameraHomePageState();
@@ -29,10 +34,10 @@ class CameraHomePage extends StatefulWidget {
 
 class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     with WidgetsBindingObserver {
-  final CameraDeviceHelper _cameraHelper = CameraDeviceHelper();
+  late final CameraDeviceHelper _cameraHelper;
 
   List<CameraDescription> _cameras = const [];
-  CameraController? _cameraController;
+  CameraControllerHandle? _cameraController;
   int _selectedCameraIndex = 0;
   bool _isCameraMode = false;
   bool _isCameraReady = false;
@@ -41,13 +46,75 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
   bool _isSavingDraft = false;
   bool _lastBottomNavVisible = true;
 
+  bool _isAppActive = true;
+  bool _isModalRouteCurrent = true;
+  TabsRouter? _tabsRouter;
+  StackRouter? _rootRouter;
+  int _cameraOpGeneration = 0;
+  Future<void> _cameraSerialQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
+    _cameraHelper = widget.deviceHelper ?? CameraDeviceHelper();
+    final initialLifecycle = WidgetsBinding.instance.lifecycleState;
+    _isAppActive =
+        initialLifecycle == null || initialLifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     bloc.add(const CameraHomeInitiated());
-    unawaited(_autoInitCamera());
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    _isModalRouteCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+
+    final nextTabsRouter = TabsRouterScope.of(context)?.controller;
+    if (!identical(_tabsRouter, nextTabsRouter)) {
+      _tabsRouter?.removeListener(_handleNavigationVisibilityChanged);
+      _tabsRouter = nextTabsRouter;
+      _tabsRouter?.addListener(_handleNavigationVisibilityChanged);
+    }
+
+    StackRouter? nextRootRouter;
+    try {
+      nextRootRouter = AutoRouter.of(context, watch: false).root;
+    } catch (_) {
+      nextRootRouter = null;
+    }
+    if (!identical(_rootRouter, nextRootRouter)) {
+      _rootRouter?.removeListener(_handleNavigationVisibilityChanged);
+      _rootRouter = nextRootRouter;
+      _rootRouter?.addListener(_handleNavigationVisibilityChanged);
+    }
+
+    _syncCameraLifecycle();
+  }
+
+  void _handleNavigationVisibilityChanged() {
+    if (!mounted) {
+      return;
+    }
+    _syncCameraLifecycle();
+  }
+
+  bool get _isHomeTabActive => _tabsRouter == null || _tabsRouter!.activeIndex == 0;
+
+  bool get _isRouteVisible {
+    if (_rootRouter != null && _rootRouter!.topRoute.name != MainRoute.name) {
+      return false;
+    }
+
+    return _isModalRouteCurrent;
+  }
+
+  bool get _shouldCameraBeActive =>
+      mounted &&
+      _isAppActive &&
+      _isHomeTabActive &&
+      _isRouteVisible &&
+      bloc.state.viewMode == CameraHomeViewMode.cameraIdle;
 
   @override
   void didChangeMetrics() {
@@ -66,16 +133,20 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-      unawaited(_releaseCameraController());
-    } else if (state == AppLifecycleState.resumed && _cameras.isNotEmpty) {
-      unawaited(_autoInitCamera());
+    final nextActive = state == AppLifecycleState.resumed;
+    if (_isAppActive == nextActive) {
+      return;
     }
+    _isAppActive = nextActive;
+    _syncCameraLifecycle();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tabsRouter?.removeListener(_handleNavigationVisibilityChanged);
+    _rootRouter?.removeListener(_handleNavigationVisibilityChanged);
+    _cameraOpGeneration++;
     final controller = _cameraController;
     _cameraController = null;
     if (controller != null) {
@@ -84,8 +155,72 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     super.dispose();
   }
 
-  Future<void> _releaseCameraController() async {
+  void _syncCameraLifecycle({bool forceReinit = false, int? targetIndex}) {
+    if (!mounted) {
+      return;
+    }
+    if (_shouldCameraBeActive) {
+      final needsInit =
+          forceReinit || _cameraController == null || !_isCameraReady;
+      if (!needsInit) {
+        return;
+      }
+      final gen = ++_cameraOpGeneration;
+      final index = targetIndex ?? _selectedCameraIndex;
+      _cameraSerialQueue = _cameraSerialQueue.then(
+        (_) => _activateCameraInternal(index, gen, silentOnError: !forceReinit),
+      );
+    } else {
+      if (_cameraController == null && !_isCameraReady && !_isCameraMode) {
+        _cameraOpGeneration++;
+        return;
+      }
+      final gen = ++_cameraOpGeneration;
+      _cameraSerialQueue = _cameraSerialQueue.then(
+        (_) => _releaseCameraInternal(gen),
+      );
+    }
+  }
+
+  Future<void> _releaseCameraInternal(int gen) async {
     final controller = _cameraController;
+    _cameraController = null;
+    if (mounted) {
+      setState(() {
+        _isCameraMode = false;
+        _isCameraReady = false;
+        _isFlashOn = false;
+      });
+    }
+    if (controller != null) {
+      try {
+        await controller.dispose();
+      } catch (_) {
+        // Ignore disposal errors when hardware session already closed.
+      }
+    }
+  }
+
+  Future<void> _activateCameraInternal(
+    int index,
+    int gen, {
+    bool silentOnError = true,
+  }) async {
+    if (!mounted || !_shouldCameraBeActive || gen != _cameraOpGeneration) {
+      return;
+    }
+    if (_cameras.isEmpty) {
+      _cameras = await _cameraHelper.getAvailableCameras();
+    }
+    if (!mounted ||
+        !_shouldCameraBeActive ||
+        gen != _cameraOpGeneration ||
+        _cameras.isEmpty) {
+      return;
+    }
+
+    final safeIndex = index % _cameras.length;
+    final previous = _cameraController;
     _cameraController = null;
     if (mounted) {
       setState(() {
@@ -93,58 +228,46 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
         _isFlashOn = false;
       });
     }
-    await controller?.dispose();
-  }
-
-  Future<void> _autoInitCamera() async {
-    if (_cameras.isEmpty) {
-      _cameras = await _cameraHelper.getAvailableCameras();
+    if (previous != null) {
+      try {
+        await previous.dispose();
+      } catch (_) {}
     }
-    if (!mounted || _cameras.isEmpty) {
+    if (!mounted || !_shouldCameraBeActive || gen != _cameraOpGeneration) {
       return;
     }
 
-    await _initCameraAt(_selectedCameraIndex, silentOnError: true);
-  }
-
-  Future<void> _initCameraAt(
-    int index, {
-    bool silentOnError = false,
-  }) async {
-    if (_cameras.isEmpty) {
-      _cameras = await _cameraHelper.getAvailableCameras();
-    }
-    if (!mounted || _cameras.isEmpty) {
-      return;
-    }
-
-    final safeIndex = index % _cameras.length;
-    final previous = _cameraController;
-    _cameraController = null;
-    await previous?.dispose();
-
-    final controller = CameraController(
-      _cameras[safeIndex],
-      ResolutionPreset.high,
-      enableAudio: false,
-    );
-
+    final controller = _cameraHelper.createController(_cameras[safeIndex]);
     try {
       await controller.initialize();
-      if (!mounted) {
+      if (!mounted || !_shouldCameraBeActive || gen != _cameraOpGeneration) {
         await controller.dispose();
 
         return;
       }
+      try {
+        await controller.setFlashMode(FlashMode.off);
+      } catch (_) {
+        // Front camera or devices without flash may not support FlashMode.off.
+      }
+      if (!mounted || !_shouldCameraBeActive || gen != _cameraOpGeneration) {
+        await controller.dispose();
+
+        return;
+      }
+      final activeFlash = controller.flashMode == FlashMode.torch ||
+          controller.flashMode == FlashMode.always;
       setState(() {
         _selectedCameraIndex = safeIndex;
         _cameraController = controller;
         _isCameraMode = true;
         _isCameraReady = true;
-        _isFlashOn = false;
+        _isFlashOn = activeFlash;
       });
     } catch (_) {
-      await controller.dispose();
+      try {
+        await controller.dispose();
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _isCameraMode = false;
@@ -162,7 +285,10 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     if (_cameras.length < 2) {
       return;
     }
-    await _initCameraAt(_selectedCameraIndex + 1);
+    _syncCameraLifecycle(
+      forceReinit: true,
+      targetIndex: _selectedCameraIndex + 1,
+    );
   }
 
   Future<void> _toggleFlash() async {
@@ -198,8 +324,7 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
       String contentType;
 
       if (_isCameraMode && _isCameraReady && _cameraController != null) {
-        final file = await _cameraController!.takePicture();
-        bytes = await file.readAsBytes();
+        bytes = await _cameraController!.takePictureBytes();
         fileName = 'keo_${DateTime.now().millisecondsSinceEpoch}.jpg';
         contentType = 'image/jpeg';
       } else {
@@ -210,6 +335,15 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
       }
 
       if (!mounted || bytes.isEmpty) {
+        return;
+      }
+
+      try {
+        await precacheImage(MemoryImage(bytes), context);
+      } catch (_) {
+        // Proceed even if precache fails for malformed bytes.
+      }
+      if (!mounted) {
         return;
       }
 
@@ -236,6 +370,12 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
   Future<void> _handlePickGallery() async {
     final bytes = await _cameraHelper.pickFromGallery();
     if (!mounted || bytes == null || bytes.isEmpty) {
+      return;
+    }
+    try {
+      await precacheImage(MemoryImage(bytes), context);
+    } catch (_) {}
+    if (!mounted) {
       return;
     }
 
@@ -316,6 +456,20 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
   Widget buildPageListeners({required Widget child}) {
     return MultiBlocListener(
       listeners: [
+        BlocListener<CameraHomeBloc, CameraHomeState>(
+          listenWhen: (previous, current) => previous.viewMode != current.viewMode,
+          listener: (context, state) {
+            if (state.viewMode == CameraHomeViewMode.capturePreview) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _syncCameraLifecycle();
+                }
+              });
+            } else {
+              _syncCameraLifecycle();
+            }
+          },
+        ),
         BlocListener<CameraHomeBloc, CameraHomeState>(
           listenWhen: (previous, current) =>
               previous.toastMessage != current.toastMessage && current.toastMessage.isNotEmpty,
@@ -422,13 +576,14 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     final pendingCount = state.friendRequests.incoming.length;
     final friendsLabel = pendingCount > 0
         ? '$friendCount bạn · $pendingCount lời mời'
-        : '$friendCount bạn bè';
+        : (friendCount == 0 ? '0 bạn bè · Kết bạn' : '$friendCount bạn bè');
 
     return MainTabAppBar(
       title: '',
       centerWidget: KeoFriendsPill(
         label: friendsLabel,
         leadingIcon: KeoIconType.users,
+        trailingIcon: friendCount == 0 && pendingCount == 0 ? KeoIconType.plus : null,
         onPressed: () => showFriendsAndRequestsSheet(
           context: context,
           bloc: bloc,
@@ -512,6 +667,10 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
               ),
               onAllFriendsToggled: () => bloc.add(const CameraDraftAllFriendsToggled()),
               onRoomToggled: (id) => bloc.add(CameraDraftRoomToggled(roomId: id)),
+              onAddFriendTap: () => showFriendsAndRequestsSheet(
+                context: context,
+                bloc: bloc,
+              ),
             ),
           );
 

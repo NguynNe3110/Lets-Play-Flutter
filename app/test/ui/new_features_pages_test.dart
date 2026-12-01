@@ -245,6 +245,8 @@ void main() {
 
     expect(find.text('Minh'), findsOneWidget);
     expect(find.text('minh@keo.app'), findsOneWidget);
+    expect(find.text('Mã kết bạn của bạn'), findsOneWidget);
+    expect(find.text('u1'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('An'), 200);
     expect(find.text('An'), findsOneWidget);
     await tester.scrollUntilVisible(find.text(S.current.logout), 200);

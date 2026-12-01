@@ -152,6 +152,7 @@ class SettingsBloc extends BaseBloc<SettingsEvent, SettingsState> {
         Account? account;
         var friends = const <Friend>[];
         var incoming = const <FriendRequest>[];
+        var outgoing = const <FriendRequest>[];
         var blocked = const <BlockedUser>[];
 
         try {
@@ -165,6 +166,7 @@ class SettingsBloc extends BaseBloc<SettingsEvent, SettingsState> {
           );
           friends = overview.friends;
           incoming = overview.friendRequests.incoming;
+          outgoing = overview.friendRequests.outgoing;
           blocked = overview.blockedUsers;
         } catch (_) {}
 
@@ -175,6 +177,7 @@ class SettingsBloc extends BaseBloc<SettingsEvent, SettingsState> {
               isLoggedIn: isLoggedIn,
               friends: friends,
               incomingRequests: incoming,
+              outgoingRequests: outgoing,
               blockedUsers: blocked,
             ),
           );

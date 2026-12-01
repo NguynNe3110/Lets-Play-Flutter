@@ -16,6 +16,7 @@ export 'base/bloc/common/common_state.dart';
 export 'base/bloc/mixin/event_transformer_mixin.dart';
 export 'common_view/common_app_bar.dart';
 export 'common_view/common_scaffold.dart';
+export 'common_view/floating_bottom_nav.dart';
 export 'common_view/main_tab_app_bar.dart';
 export 'common_view/paged_view/common_paged_grid_view.dart';
 export 'common_view/paged_view/common_paged_list_view.dart';

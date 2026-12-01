@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared/shared.dart';
 
 import '../../app.dart';
 
@@ -11,34 +12,18 @@ class KeoToast {
     Duration duration = const Duration(seconds: 4),
   }) {
     final colors = AppColors.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) {
-      return;
-    }
+    TopBannerMessenger.show(
+      context,
+      message,
+      duration: duration,
+      backgroundColor: colors.primaryDarkColor,
+      foregroundColor: colors.onPrimaryColor,
+      borderColor: colors.navBarBorder,
+    );
+  }
 
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: duration,
-          backgroundColor: colors.primaryDarkColor,
-          elevation: 4,
-          margin: EdgeInsets.fromLTRB(
-            Dimens.d16.responsive(),
-            0,
-            Dimens.d16.responsive(),
-            Dimens.d24.responsive(),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Dimens.d18.responsive()),
-          ),
-          content: Text(
-            message,
-            style: AppTextStyles.tiny(color: colors.onPrimaryColor),
-          ),
-        ),
-      );
+  static void dismiss() {
+    TopBannerMessenger.dismiss();
   }
 }
 

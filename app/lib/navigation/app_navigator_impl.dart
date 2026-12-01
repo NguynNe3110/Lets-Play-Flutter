@@ -106,6 +106,7 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
   @override
   Future<T?> replace<T extends Object?>(AppRouteInfo appRouteInfo) {
     _shownPopups.clear();
+    TopBannerMessenger.dismiss();
     if (LogConfig.enableNavigatorObserverLog) {
       logD('replace by $appRouteInfo');
     }
@@ -116,6 +117,7 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
   @override
   Future<void> replaceAll(List<AppRouteInfo> listAppRouteInfo) {
     _shownPopups.clear();
+    TopBannerMessenger.dismiss();
     if (LogConfig.enableNavigatorObserverLog) {
       logD('replaceAll by $listAppRouteInfo');
     }
@@ -314,21 +316,25 @@ class AppNavigatorImpl extends AppNavigator with LogMixin {
 
   @override
   void showErrorSnackBar(String message, {Duration? duration}) {
+    final colors = AppColors.current;
     ViewUtils.showAppSnackBar(
       _rootRouterContext,
       message,
       duration: duration,
-      // backgroundColor: AppColors.current.primaryColor,
+      backgroundColor: colors.orangeColor,
+      foregroundColor: colors.onPrimaryColor,
     );
   }
 
   @override
   void showSuccessSnackBar(String message, {Duration? duration}) {
+    final colors = AppColors.current;
     ViewUtils.showAppSnackBar(
       _rootRouterContext,
       message,
       duration: duration,
-      // backgroundColor: AppColors.current.primaryColor,
+      backgroundColor: colors.primaryDarkColor,
+      foregroundColor: colors.onPrimaryColor,
     );
   }
 }

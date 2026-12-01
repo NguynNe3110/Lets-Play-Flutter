@@ -8,11 +8,14 @@ else
     COMMIT_CHECK_CMD=./tools/check_commit_message.sh
 endif
 
-update_app_icon:
-	cd app && flutter pub run flutter_launcher_icons:main -f app_icon/app-icon.yaml
+gen_brand_assets:
+	cd app && flutter test --no-pub test/branding/brand_assets_test.dart --dart-define=EXPORT_BRAND_ASSETS=true
 
-update_splash:
-	cd app && flutter pub run flutter_native_splash:create --path=splash/splash.yaml
+update_app_icon: gen_brand_assets
+	cd app && dart run flutter_launcher_icons -f app_icon/app-icon.yaml
+
+update_splash: gen_brand_assets
+	cd app && dart run flutter_native_splash:create --path=splash/splash.yaml
 
 remove_splash:
 	cd app && flutter pub run flutter_native_splash:remove --path=splash/splash.yaml

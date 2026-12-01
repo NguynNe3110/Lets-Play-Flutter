@@ -29,7 +29,7 @@ abstract class CaptureDraftState with _$CaptureDraftState {
     @Default('image/png') String contentType,
     @Default('') String caption,
     @Default(true) bool personalEnabled,
-    @Default(PersonalAudienceMode.owner) PersonalAudienceMode audienceMode,
+    @Default(PersonalAudienceMode.allFriendsSnapshot) PersonalAudienceMode audienceMode,
     @Default(<String>[]) List<String> selectedFriendIds,
     String? roomId,
     String? uploadedMediaAssetId,
@@ -66,6 +66,10 @@ abstract class CameraHomeState extends BaseBlocState with _$CameraHomeState {
     String? authorFilterId,
     @Default('') String errorMessage,
     @Default('') String toastMessage,
+    @Default(false) bool isSendingFriendRequest,
+    @Default(false) bool isRespondingFriendRequest,
+    @Default('') String friendRequestErrorMessage,
+    @Default('') String friendRequestSuccessMessage,
   }) = _CameraHomeState;
 
   List<PhotoPlacement> get filteredFeed {

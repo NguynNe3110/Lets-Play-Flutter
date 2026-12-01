@@ -55,6 +55,7 @@ class _SettingsPageState extends BasePageState<SettingsPage, SettingsBloc> {
               previous.isLoggedIn != current.isLoggedIn ||
               previous.friends != current.friends ||
               previous.incomingRequests != current.incomingRequests ||
+              previous.outgoingRequests != current.outgoingRequests ||
               previous.blockedUsers != current.blockedUsers,
           builder: (context, state) {
             final displayName =
@@ -127,6 +128,12 @@ class _SettingsPageState extends BasePageState<SettingsPage, SettingsBloc> {
                         ],
                       ],
                     ),
+                  ),
+                  SizedBox(height: Dimens.d12.responsive()),
+                  FriendCodeCard(
+                    account: state.account,
+                    isAuthenticated: state.isLoggedIn,
+                    onLoginPressed: () => navigator.push(const AppRouteInfo.login()),
                   ),
                   SizedBox(height: Dimens.d20.responsive()),
                   const AppSectionHeader(title: 'Giao diện & ngôn ngữ'),
@@ -261,6 +268,37 @@ class _SettingsPageState extends BasePageState<SettingsPage, SettingsBloc> {
                         ],
                       ),
                     ),
+                  if (state.outgoingRequests.isNotEmpty) ...[
+                    SizedBox(height: Dimens.d20.responsive()),
+                    AppSectionHeader(
+                      title: 'Lời mời đã gửi (${state.outgoingRequests.length})',
+                    ),
+                    SizedBox(height: Dimens.d10.responsive()),
+                    AppCard(
+                      padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < state.outgoingRequests.length; i++)
+                            AppListRow(
+                              leading: AppAvatar(
+                                name: state.outgoingRequests[i].receiverDisplayName.isEmpty
+                                    ? 'U'
+                                    : state.outgoingRequests[i].receiverDisplayName,
+                              ),
+                              title: state.outgoingRequests[i].receiverDisplayName.isEmpty
+                                  ? state.outgoingRequests[i].receiverAccountId
+                                  : state.outgoingRequests[i].receiverDisplayName,
+                              subtitle: 'Đang chờ đồng ý',
+                              showDivider: i < state.outgoingRequests.length - 1,
+                              trailing: const AppPill(
+                                label: 'Đã gửi',
+                                tone: AppPillTone.neutral,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   SizedBox(height: Dimens.d20.responsive()),
                   AppSectionHeader(title: 'Bạn bè (${state.friends.length})'),
                   SizedBox(height: Dimens.d10.responsive()),

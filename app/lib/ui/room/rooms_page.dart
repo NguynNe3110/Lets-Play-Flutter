@@ -252,6 +252,8 @@ class _RoomsPageState extends BasePageState<RoomsPage, RoomsBloc> {
     return CommonScaffold(
       appBar: const MainTabAppBar(title: 'Kèo của mình'),
       body: SafeArea(
+        top: false,
+        bottom: false,
         child: BlocBuilder<RoomsBloc, RoomsState>(
           buildWhen: (previous, current) =>
               previous.isLoading != current.isLoading ||
@@ -270,7 +272,7 @@ class _RoomsPageState extends BasePageState<RoomsPage, RoomsBloc> {
                   Dimens.d20.responsive(),
                   Dimens.d12.responsive(),
                   Dimens.d20.responsive(),
-                  Dimens.d120.responsive(),
+                  FloatingBottomNav.scrollBottomPadding(context),
                 ),
                 children: [
                   Row(

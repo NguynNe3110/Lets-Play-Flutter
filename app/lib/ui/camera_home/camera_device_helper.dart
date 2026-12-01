@@ -7,6 +7,56 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app.dart';
 
+abstract class CameraControllerHandle {
+  bool get isInitialized;
+  Size? get previewSize;
+  FlashMode get flashMode;
+  Future<void> initialize();
+  Future<void> setFlashMode(FlashMode mode);
+  Future<Uint8List> takePictureBytes();
+  Widget buildPreview();
+  Future<void> dispose();
+}
+
+class RealCameraControllerHandle implements CameraControllerHandle {
+  RealCameraControllerHandle(CameraDescription description)
+      : _controller = CameraController(
+          description,
+          ResolutionPreset.high,
+          enableAudio: false,
+        );
+
+  final CameraController _controller;
+
+  @override
+  bool get isInitialized => _controller.value.isInitialized;
+
+  @override
+  Size? get previewSize => _controller.value.previewSize;
+
+  @override
+  FlashMode get flashMode => _controller.value.flashMode;
+
+  @override
+  Future<void> initialize() => _controller.initialize();
+
+  @override
+  Future<void> setFlashMode(FlashMode mode) => _controller.setFlashMode(mode);
+
+  @override
+  Future<Uint8List> takePictureBytes() async {
+    final file = await _controller.takePicture();
+
+    return file.readAsBytes();
+  }
+
+  @override
+  Widget buildPreview() => CameraPreview(_controller);
+
+  @override
+  Future<void> dispose() => _controller.dispose();
+}
+
 enum CameraSampleScene {
   cafe('Cà phê sáng'),
   forest('Đồi thông'),
@@ -120,6 +170,9 @@ class CameraDeviceHelper {
       return const [];
     }
   }
+
+  CameraControllerHandle createController(CameraDescription description) =>
+      RealCameraControllerHandle(description);
 
   Future<Uint8List?> pickFromGallery() async {
     try {

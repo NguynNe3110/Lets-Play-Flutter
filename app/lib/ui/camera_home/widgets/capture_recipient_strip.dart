@@ -6,6 +6,11 @@ import 'package:flutter/material.dart';
 import '../../../app.dart';
 import '../bloc/camera_home_state.dart';
 
+enum _RecipientVisualKind {
+  friend,
+  roomAlbum,
+}
+
 /// Room albums sit left of the origin; friends sit to its right.
 class CaptureRecipientStrip extends StatefulWidget {
   const CaptureRecipientStrip({
@@ -16,6 +21,7 @@ class CaptureRecipientStrip extends StatefulWidget {
     required this.onAllFriendsToggled,
     required this.onFriendToggled,
     required this.onRoomToggled,
+    this.onAddFriendTap,
     super.key,
   });
 
@@ -26,6 +32,7 @@ class CaptureRecipientStrip extends StatefulWidget {
   final VoidCallback onAllFriendsToggled;
   final ValueChanged<String> onFriendToggled;
   final ValueChanged<String> onRoomToggled;
+  final VoidCallback? onAddFriendTap;
 
   static double heightOf(BuildContext context) =>
       Dimens.d48.responsive() +
@@ -74,6 +81,8 @@ class _CaptureRecipientStripState extends State<CaptureRecipientStrip> {
         draft.audienceMode == PersonalAudienceMode.allFriendsSnapshot;
     final colors = AppColors.of(context);
     final itemWidth = Dimens.d76.responsive();
+    final showAddFriendSlot = widget.friends.isEmpty && widget.onAddFriendTap != null;
+    final friendSlotCount = showAddFriendSlot ? 1 : widget.friends.length;
 
     return SizedBox(
       height: CaptureRecipientStrip.heightOf(context),
@@ -86,20 +95,22 @@ class _CaptureRecipientStripState extends State<CaptureRecipientStrip> {
           padding: EdgeInsets.symmetric(
             horizontal: math.max(0, (constraints.maxWidth - itemWidth) / 2),
           ),
-          itemCount: widget.rooms.length + 1 + widget.friends.length,
+          itemCount: widget.rooms.length + 1 + friendSlotCount,
           itemBuilder: (context, index) {
             if (index < widget.rooms.length) {
               final room = widget.rooms[widget.rooms.length - index - 1];
+              final isSelected = draft.roomId == room.roomId;
 
               return _RecipientToggle(
                 key: ValueKey('recipient-room-${room.roomId}'),
                 label: room.name,
                 semanticLabel: 'Chia sẻ vào album phòng ${room.name}',
-                isSelected: draft.roomId == room.roomId,
+                isSelected: isSelected,
+                kind: _RecipientVisualKind.roomAlbum,
                 onTap: widget.isEnabled ? () => widget.onRoomToggled(room.roomId) : null,
                 avatar: KeoIcon(
                   KeoIconType.gallery,
-                  color: colors.primaryColor,
+                  color: isSelected ? colors.orangeColor : colors.onPeachColor,
                   size: Dimens.d20.responsive(),
                 ),
               );
@@ -110,9 +121,25 @@ class _CaptureRecipientStripState extends State<CaptureRecipientStrip> {
                 label: 'Tất cả',
                 semanticLabel: 'Chia sẻ với tất cả bạn bè',
                 isSelected: isAll,
+                kind: _RecipientVisualKind.friend,
                 onTap: widget.isEnabled ? widget.onAllFriendsToggled : null,
                 avatar: KeoIcon(
                   KeoIconType.users,
+                  color: colors.primaryColor,
+                  size: Dimens.d20.responsive(),
+                ),
+              );
+            }
+            if (showAddFriendSlot) {
+              return _RecipientToggle(
+                key: const ValueKey('recipient-add-friend'),
+                label: 'Kết bạn',
+                semanticLabel: 'Mở danh sách kết bạn',
+                isSelected: false,
+                kind: _RecipientVisualKind.friend,
+                onTap: widget.isEnabled ? widget.onAddFriendTap : null,
+                avatar: KeoIcon(
+                  KeoIconType.plus,
                   color: colors.primaryColor,
                   size: Dimens.d20.responsive(),
                 ),
@@ -127,6 +154,7 @@ class _CaptureRecipientStripState extends State<CaptureRecipientStrip> {
               isSelected: draft.personalEnabled &&
                   draft.audienceMode == PersonalAudienceMode.selectedFriends &&
                   draft.selectedFriendIds.contains(friend.accountId),
+              kind: _RecipientVisualKind.friend,
               onTap: widget.isEnabled ? () => widget.onFriendToggled(friend.accountId) : null,
               avatar: AppAvatar(
                 name: friend.displayName,
@@ -146,6 +174,7 @@ class _RecipientToggle extends StatelessWidget {
     required this.label,
     required this.semanticLabel,
     required this.isSelected,
+    required this.kind,
     required this.avatar,
     required this.onTap,
     super.key,
@@ -154,12 +183,24 @@ class _RecipientToggle extends StatelessWidget {
   final String label;
   final String semanticLabel;
   final bool isSelected;
+  final _RecipientVisualKind kind;
   final Widget avatar;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final isRoom = kind == _RecipientVisualKind.roomAlbum;
+
+    final borderColor = isRoom
+        ? (isSelected ? colors.orangeColor : colors.dangerBorderColor)
+        : (isSelected ? colors.primaryColor : colors.lineColor);
+    final circleBackground = isRoom ? colors.peachColor : colors.paleGreenColor;
+    final labelColor = isRoom
+        ? (isSelected ? colors.orangeColor : colors.onPeachColor)
+        : (isSelected ? colors.primaryColor : colors.secondaryTextColor);
+    final checkBadgeColor = isRoom ? colors.orangeColor : colors.primaryColor;
+    final checkIconColor = isRoom ? colors.paperColor : colors.onPrimaryColor;
 
     return Semantics(
       button: true,
@@ -180,24 +221,55 @@ class _RecipientToggle extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: Dimens.d4.responsive()),
                 child: Column(
                   children: [
-                    Container(
-                      width: Dimens.d48.responsive(),
-                      height: Dimens.d48.responsive(),
-                      padding: EdgeInsets.all(Dimens.d3.responsive()),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isSelected ? colors.primaryColor : colors.lineColor,
-                          width: isSelected ? Dimens.d2.responsive() : Dimens.d1.responsive(),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: Dimens.d48.responsive(),
+                          height: Dimens.d48.responsive(),
+                          padding: EdgeInsets.all(Dimens.d3.responsive()),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: borderColor,
+                              width: isSelected
+                                  ? Dimens.d2.responsive()
+                                  : Dimens.d1.responsive(),
+                            ),
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: circleBackground,
+                            ),
+                            child: Center(child: avatar),
+                          ),
                         ),
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.paleGreenColor,
-                        ),
-                        child: Center(child: avatar),
-                      ),
+                        if (isSelected)
+                          Positioned(
+                            right: -Dimens.d1.responsive(),
+                            bottom: -Dimens.d1.responsive(),
+                            child: Container(
+                              width: Dimens.d16.responsive(),
+                              height: Dimens.d16.responsive(),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: checkBadgeColor,
+                                border: Border.all(
+                                  color: colors.paperColor,
+                                  width: Dimens.d1.responsive(),
+                                ),
+                              ),
+                              child: Center(
+                                child: KeoIcon(
+                                  KeoIconType.check,
+                                  size: Dimens.d10.responsive(),
+                                  color: checkIconColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     SizedBox(height: Dimens.d6.responsive()),
                     Text(
@@ -206,7 +278,7 @@ class _RecipientToggle extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: AppTextStyles.sub(
-                        color: isSelected ? colors.primaryColor : colors.secondaryTextColor,
+                        color: labelColor,
                       ).copyWith(
                         fontSize: Dimens.d12.responsive(),
                         height: 1.5,

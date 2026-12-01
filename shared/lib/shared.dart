@@ -58,6 +58,7 @@ export 'src/utils/number_format_utils.dart';
 export 'src/utils/object_utils.dart';
 export 'src/utils/parse_utils.dart';
 export 'src/utils/string_utils.dart';
+export 'src/utils/top_banner_messenger.dart';
 export 'src/utils/uuid_utils.dart';
 export 'src/utils/validation_utils.dart';
 export 'src/utils/view_utils.dart';

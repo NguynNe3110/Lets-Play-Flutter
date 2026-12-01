@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app.dart';
@@ -30,11 +29,12 @@ class CameraIdleView extends StatefulWidget {
     required this.onQuickFriendToggled,
     required this.onAllFriendsToggled,
     required this.onRoomToggled,
+    this.onAddFriendTap,
     super.key,
   });
 
   final CameraHomeState state;
-  final CameraController? cameraController;
+  final CameraControllerHandle? cameraController;
   final bool isCameraReady;
   final bool isCameraMode;
   final bool isFlashOn;
@@ -53,6 +53,7 @@ class CameraIdleView extends StatefulWidget {
   final ValueChanged<String> onQuickFriendToggled;
   final VoidCallback onAllFriendsToggled;
   final ValueChanged<String> onRoomToggled;
+  final VoidCallback? onAddFriendTap;
 
   @override
   State<CameraIdleView> createState() => _CameraIdleViewState();
@@ -171,19 +172,16 @@ class _CameraIdleViewState extends State<CameraIdleView> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final topPad = Dimens.d8.responsive();
-          final bottomReserve =
-              isKeyboardOpen ? Dimens.d12.responsive() : Dimens.d96.responsive();
+          final bottomReserve = isKeyboardOpen
+              ? Dimens.d12.responsive()
+              : FloatingBottomNav.dockReservedHeight(context) + Dimens.d8.responsive();
           final showControls = !(isKeyboardOpen && _isEditingCaption);
           final isCompactHeight = constraints.maxHeight < 520;
           final stageGap = isCompactHeight ? Dimens.d10.responsive() : Dimens.d20.responsive();
           final shutterSize =
               isCompactHeight ? Dimens.d76.responsive() : Dimens.d96.responsive();
-          final hasSecondaryRow = isPreviewing || draft != null;
-          final secondaryReserve = !hasSecondaryRow
-              ? 0.0
-              : (isPreviewing
-                  ? CaptureRecipientStrip.heightOf(context) + Dimens.d12.responsive()
-                  : Dimens.d48.responsive() + Dimens.d10.responsive());
+          final secondaryReserve =
+              CaptureRecipientStrip.heightOf(context) + Dimens.d12.responsive();
           final controlsReserve = showControls ? (stageGap + shutterSize + secondaryReserve) : 0.0;
 
           final availHeight = math.max(0.0, constraints.maxHeight - topPad - bottomReserve);
@@ -229,17 +227,25 @@ class _CameraIdleViewState extends State<CameraIdleView> {
                   if (isPreviewing) ...[
                     SizedBox(height: Dimens.d12.responsive()),
                     _buildQuickRecipientStrip(draft),
-                  ] else if (draft != null) ...[
-                    SizedBox(height: Dimens.d10.responsive()),
-                    AppButton(
-                      label:
-                          'Tiếp tục ảnh nháp (${draft.caption.isEmpty ? 'Chưa có chú thích' : draft.caption})',
-                      variant: AppButtonVariant.soft,
-                      size: AppButtonSize.small,
-                      leadingIcon: KeoIconType.edit,
-                      onPressed: widget.onResumeDraftPressed,
+                  ] else
+                    SizedBox(
+                      height: secondaryReserve,
+                      child: draft != null
+                          ? Center(
+                              child: Padding(
+                                padding: EdgeInsets.only(top: Dimens.d10.responsive()),
+                                child: AppButton(
+                                  label:
+                                      'Tiếp tục ảnh nháp (${draft.caption.isEmpty ? 'Chưa có chú thích' : draft.caption})',
+                                  variant: AppButtonVariant.soft,
+                                  size: AppButtonSize.small,
+                                  leadingIcon: KeoIconType.edit,
+                                  onPressed: widget.onResumeDraftPressed,
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ],
                 ],
               ],
             ),
@@ -254,7 +260,7 @@ class _CameraIdleViewState extends State<CameraIdleView> {
     final showLiveCamera = widget.isCameraMode &&
         widget.isCameraReady &&
         controller != null &&
-        controller.value.isInitialized;
+        controller.isInitialized;
 
     return Container(
       decoration: BoxDecoration(
@@ -280,9 +286,9 @@ class _CameraIdleViewState extends State<CameraIdleView> {
             FittedBox(
               fit: BoxFit.cover,
               child: SizedBox(
-                width: controller.value.previewSize?.height ?? 100,
-                height: controller.value.previewSize?.width ?? 100,
-                child: CameraPreview(controller),
+                width: controller.previewSize?.height ?? 100,
+                height: controller.previewSize?.width ?? 100,
+                child: controller.buildPreview(),
               ),
             )
           else
@@ -293,12 +299,17 @@ class _CameraIdleViewState extends State<CameraIdleView> {
             top: Dimens.d12.responsive(),
             child: Row(
               children: [
-                AppIconButton(
-                  icon: KeoIconType.bolt,
-                  variant: AppIconButtonVariant.darkOverlay,
-                  size: Dimens.d36.responsive(),
-                  tooltip: widget.isFlashOn ? 'Tắt flash' : 'Bật flash',
-                  onPressed: showLiveCamera ? widget.onToggleFlash : null,
+                Semantics(
+                  toggled: widget.isFlashOn,
+                  child: AppIconButton(
+                    icon: KeoIconType.bolt,
+                    variant: widget.isFlashOn
+                        ? AppIconButtonVariant.pale
+                        : AppIconButtonVariant.darkOverlay,
+                    size: Dimens.d36.responsive(),
+                    tooltip: widget.isFlashOn ? 'Tắt flash' : 'Bật flash',
+                    onPressed: showLiveCamera ? widget.onToggleFlash : null,
+                  ),
                 ),
                 const Spacer(),
                 if (!showLiveCamera)
@@ -366,6 +377,8 @@ class _CameraIdleViewState extends State<CameraIdleView> {
             child: Image.memory(
               draft.bytes,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
             ),
           ),
           if (statusText.isNotEmpty)
@@ -674,6 +687,7 @@ class _CameraIdleViewState extends State<CameraIdleView> {
       onAllFriendsToggled: widget.onAllFriendsToggled,
       onFriendToggled: widget.onQuickFriendToggled,
       onRoomToggled: widget.onRoomToggled,
+      onAddFriendTap: widget.onAddFriendTap,
     );
   }
 }

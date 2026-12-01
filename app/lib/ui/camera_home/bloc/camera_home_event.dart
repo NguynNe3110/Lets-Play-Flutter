@@ -220,6 +220,14 @@ abstract class FriendRequestSent extends CameraHomeEvent with _$FriendRequestSen
 }
 
 @freezed
+abstract class FriendRequestFeedbackCleared extends CameraHomeEvent
+    with _$FriendRequestFeedbackCleared {
+  const FriendRequestFeedbackCleared._();
+
+  const factory FriendRequestFeedbackCleared() = _FriendRequestFeedbackCleared;
+}
+
+@freezed
 abstract class FriendRequestResponded extends CameraHomeEvent
     with _$FriendRequestResponded {
   const FriendRequestResponded._();

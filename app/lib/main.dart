@@ -47,21 +47,28 @@ class _StartupFailureApp extends StatelessWidget {
   const _StartupFailureApp();
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => const MaterialApp(
     debugShowCheckedModeBanner: false,
     home: Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.all(28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CustomPaint(size: Size.square(72), painter: KeoLogoPainter()),
-                const SizedBox(height: 24),
-                Text('Chưa thể mở ${AppBrand.name}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                const Text('Bạn đóng rồi mở lại ứng dụng giúp mình nhé.', textAlign: TextAlign.center),
+                KeoBrandMark(size: 72),
+                SizedBox(height: 24),
+                Text(
+                  'Chưa thể mở ${AppBrand.name}',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Bạn đóng rồi mở lại ứng dụng giúp mình nhé.',
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),

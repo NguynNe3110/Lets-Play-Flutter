@@ -1,14 +1,8 @@
+import 'dart:ui';
 
-import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
-import '../resource/styles/app_colors.dart';
-import 'dart:ui';
-
-import 'package:flutter/cupertino.dart';
-
-import '../resource/styles/app_text_styles.dart';
 
 class FloatingBottomNav extends StatelessWidget {
   const FloatingBottomNav({
@@ -22,54 +16,78 @@ class FloatingBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  static double pillHeight(BuildContext context) => Dimens.d66.responsive();
+
+  static double bottomMargin(BuildContext context) => Dimens.d16.responsive();
+
+  static double dockReservedHeight(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom + bottomMargin(context) + pillHeight(context);
+
+  static double scrollBottomPadding(BuildContext context, {double? extra}) =>
+      dockReservedHeight(context) + (extra ?? Dimens.d24.responsive());
+
+  static double fabBottomOffset(BuildContext context, {double? gap}) =>
+      dockReservedHeight(context) + (gap ?? Dimens.d16.responsive());
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final outerRadius = BorderRadius.circular(Dimens.d40.responsive());
 
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Dimens.d24.responsive(),
+        0,
+        Dimens.d24.responsive(),
+        bottomInset + bottomMargin(context),
+      ),
       child: Align(
         alignment: Alignment.bottomCenter,
         heightFactor: 1,
+        widthFactor: 1,
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
+          constraints: BoxConstraints(maxWidth: Dimens.d280.responsive()),
           child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(40),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.shadowColor,
-                    blurRadius: 30,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ) ,
-              child: Material(
-                color: colors.navBarBackground,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(40),
-                  side: BorderSide(
-                    color: colors.navBarBorder,
-                  ),
+            decoration: BoxDecoration(
+              borderRadius: outerRadius,
+              boxShadow: [
+                BoxShadow(
+                  color: colors.shadowColor,
+                  blurRadius: Dimens.d30.responsive(),
+                  offset: Offset(0, Dimens.d8.responsive()),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                    padding: const EdgeInsets.all(5),
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < items.length; index++)
-                        Expanded(
-                          child: _FloatingNavItem(
-                            item: items[index],
-                            selected: currentIndex == index,
-                            onTap: () => onTap(index),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: outerRadius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Material(
+                  color: colors.navBarBackground,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: outerRadius,
+                    side: BorderSide(color: colors.navBarBorder),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: EdgeInsets.all(Dimens.d5.responsive()),
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < items.length; index++)
+                          Expanded(
+                            child: _FloatingNavItem(
+                              item: items[index],
+                              selected: currentIndex == index,
+                              onTap: () => onTap(index),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
+            ),
           ),
         ),
       ),
@@ -91,7 +109,7 @@ class _FloatingNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final disableAnimations = MediaQuery.of(context).disableAnimations;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     final foregroundColor = selected
         ? colors.onPrimaryColor
@@ -104,7 +122,7 @@ class _FloatingNavItem extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 1),
+        padding: EdgeInsets.symmetric(horizontal: Dimens.d1.responsive()),
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
@@ -112,18 +130,18 @@ class _FloatingNavItem extends StatelessWidget {
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: selected ? colors.primaryColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(Dimens.d30.responsive()),
           ),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(Dimens.d30.responsive()),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 8,
+                constraints: BoxConstraints(minHeight: Dimens.d56.responsive()),
+                padding: EdgeInsets.symmetric(
+                  horizontal: Dimens.d4.responsive(),
+                  vertical: Dimens.d8.responsive(),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -148,7 +166,7 @@ class _FloatingNavItem extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: Dimens.d4.responsive()),
                     Text(
                       item.label,
                       maxLines: 1,

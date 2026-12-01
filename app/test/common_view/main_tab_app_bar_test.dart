@@ -147,10 +147,10 @@ void main() {
     expect(find.byType(KeoFriendsPill), findsOneWidget);
     await tester.tap(find.byType(KeoFriendsPill));
     await tester.pumpAndSettle();
-    expect(find.text('Danh sách bạn bè'), findsOneWidget);
+    expect(find.text('Bạn bè & kết bạn'), findsOneWidget);
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
-    expect(find.text('Danh sách bạn bè'), findsNothing);
+    expect(find.text('Bạn bè & kết bạn'), findsNothing);
     expect(find.byType(KeoFriendsPill), findsOneWidget);
   });
 
