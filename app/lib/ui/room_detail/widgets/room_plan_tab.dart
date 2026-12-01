@@ -1,5 +1,6 @@
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app.dart';
 import '../bloc/room_detail_bloc.dart';
@@ -10,74 +11,42 @@ class RoomPlanTab extends StatelessWidget {
   const RoomPlanTab({
     required this.state,
     required this.bloc,
+    this.section = RoomPlanSubTab.timeline,
+    this.showNotes = false,
     super.key,
   });
 
   final RoomDetailState state;
   final RoomDetailBloc bloc;
+  final RoomPlanSubTab section;
+  final bool showNotes;
 
   @override
   Widget build(BuildContext context) {
     final room = state.room!;
-    final colors = AppColors.of(context);
-    final isOpen = state.isOpen;
-    final segments = [
-      const AppSegmentItem(value: RoomPlanSubTab.timeline, label: 'Lịch đang đi'),
-      AppSegmentItem(
-        value: RoomPlanSubTab.ideas,
-        label: 'Đề xuất · ${room.proposals.length}',
-      ),
-      if (isOpen) const AppSegmentItem(value: RoomPlanSubTab.order, label: 'Sắp lịch'),
-    ];
-    final currentSubTab =
-        !isOpen && state.planSubTab == RoomPlanSubTab.order
-            ? RoomPlanSubTab.timeline
-            : state.planSubTab;
+    if (showNotes) {
+      return _buildNotesCard(context, room, AppColors.of(context));
+    }
+    return switch (section) {
+      RoomPlanSubTab.timeline => _buildTimelineSection(context, room),
+      RoomPlanSubTab.ideas => _buildIdeasSection(context, room),
+      RoomPlanSubTab.order => _buildOrderSection(context, room),
+    };
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCallout(
-          message: isOpen
-              ? 'Thêm ý và bình chọn bất cứ lúc nào trong kèo.'
-              : 'Kèo chỉ đọc · giữ lại lịch và các ý đã góp.',
-          tone: isOpen ? AppCalloutTone.infoGreen : AppCalloutTone.warningPeach,
-          icon: isOpen ? KeoIconType.sun : KeoIconType.lock,
-        ),
-        SizedBox(height: Dimens.d12.responsive()),
-        AppSegmentedControl<RoomPlanSubTab>(
-          items: segments,
-          selectedValue: currentSubTab,
-          onChanged: (subTab) => bloc.add(RoomPlanSubTabChanged(subTab: subTab)),
-        ),
-        SizedBox(height: Dimens.d18.responsive()),
-        if (currentSubTab == RoomPlanSubTab.timeline)
-          _buildTimelineSection(context, room)
-        else if (currentSubTab == RoomPlanSubTab.ideas)
-          _buildIdeasSection(context, room)
-        else
-          _buildOrderSection(context, room),
-        SizedBox(height: Dimens.d20.responsive()),
-        _buildNotesCard(context, room, colors),
-        SizedBox(height: Dimens.d12.responsive()),
-        const AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppSectionHeader(title: 'Mỗi ý tưởng đều ngang nhau'),
-              SizedBox(height: 6),
-              Text(
-                'Tên người đề xuất và phiếu riêng được giữ kín. Ảnh, bình luận album và sổ tiền có tên để mọi người trao đổi rõ ràng.',
-              ),
-            ],
-          ),
-        ),
-      ],
+  void _openOrderSheet(BuildContext context) {
+    showKeoBottomSheet<void>(
+      context: context,
+      title: 'Sắp lịch cho nhóm',
+      child: BlocBuilder<RoomDetailBloc, RoomDetailState>(
+        bloc: bloc,
+        builder: (context, current) =>
+            RoomPlanTab(state: current, bloc: bloc, section: RoomPlanSubTab.order),
+      ),
     );
   }
 
   Widget _buildTimelineSection(BuildContext context, Room room) {
-    final colors = AppColors.of(context);
     final selectedIds = room.selectedProposalIds.isNotEmpty
         ? room.selectedProposalIds
         : (room.selectedProposalId != null ? [room.selectedProposalId!] : const <String>[]);
@@ -94,18 +63,16 @@ class RoomPlanTab extends StatelessWidget {
           children: [
             Expanded(
               child: AppSectionHeader(
-                title: 'Một ngày của tụi mình',
+                title: 'Lịch trình',
                 subtitle: room.phase == RoomPhase.finalized ? 'Lịch chung đã chốt' : 'Lịch chung',
               ),
             ),
             if (state.isHost && state.isOpen)
               AppButton(
-                label: 'Cập nhật lịch',
+                label: room.phase == RoomPhase.finalized ? 'Sắp lại' : 'Sắp lịch',
                 variant: AppButtonVariant.outline,
                 size: AppButtonSize.small,
-                onPressed: () => bloc.add(
-                  const RoomPlanSubTabChanged(subTab: RoomPlanSubTab.order),
-                ),
+                onPressed: () => _openOrderSheet(context),
               ),
           ],
         ),
@@ -119,9 +86,7 @@ class RoomPlanTab extends StatelessWidget {
                 ? AppButton(
                     label: 'Lên lịch',
                     variant: AppButtonVariant.primary,
-                    onPressed: () => bloc.add(
-                      const RoomPlanSubTabChanged(subTab: RoomPlanSubTab.order),
-                    ),
+                    onPressed: () => _openOrderSheet(context),
                   )
                 : null,
           )
@@ -149,48 +114,6 @@ class RoomPlanTab extends StatelessWidget {
             onPressed: () => _showPlanHistorySheet(context, history),
           ),
         ],
-        SizedBox(height: Dimens.d14.responsive()),
-        Wrap(
-          spacing: Dimens.d10.responsive(),
-          runSpacing: Dimens.d10.responsive(),
-          children: [
-            AppButton(
-              label: 'Mở album',
-              leadingIcon: KeoIconType.gallery,
-              variant: AppButtonVariant.soft,
-              onPressed: () => bloc.add(const RoomDetailTabChanged(tab: RoomDetailTab.album)),
-            ),
-            if (state.isHost && state.isOpen)
-              AppButton(
-                label: 'Kết thúc kèo',
-                variant: AppButtonVariant.outline,
-                onPressed: () => _confirmLifecycle(
-                  context,
-                  title: 'Kết thúc kèo',
-                  message: 'Kèo sẽ chuyển sang trạng thái Đã kết thúc. Không tự quyết toán công nợ.',
-                  onConfirm: () => bloc.add(const RoomEnded()),
-                ),
-              ),
-            if (state.isHost && !state.isOpen && room.status == RoomStatus.ended)
-              AppButton(
-                label: 'Mở lại kèo',
-                variant: AppButtonVariant.soft,
-                onPressed: () => _confirmLifecycle(
-                  context,
-                  title: 'Mở lại kèo',
-                  message: 'Mở lại kèo để mọi người tiếp tục thêm ý và bình chọn.',
-                  onConfirm: () => bloc.add(const RoomReopened()),
-                ),
-              ),
-          ],
-        ),
-        if (room.planNotes != null && room.planNotes!.isNotEmpty) ...[
-          SizedBox(height: Dimens.d12.responsive()),
-          Text(
-            'Ghi chú lịch: ${room.planNotes}',
-            style: AppTextStyles.tiny(color: colors.secondaryTextColor),
-          ),
-        ],
       ],
     );
   }
@@ -205,7 +128,7 @@ class RoomPlanTab extends StatelessWidget {
           children: [
             Expanded(
               child: AppSectionHeader(
-                title: 'Nảy ra ý gì mới?',
+                title: 'Đề xuất của nhóm',
                 subtitle: '$answered/${room.proposals.length} ý bạn đã chọn · lưu từng lần chạm',
               ),
             ),
@@ -233,13 +156,10 @@ class RoomPlanTab extends StatelessWidget {
               proposal: room.proposals[i],
               isOpen: state.isOpen,
               inPlan: room.selectedProposalIds.contains(room.proposals[i].id),
-              onVote: (value) => bloc.add(
-                RoomProposalVoted(proposalId: room.proposals[i].id, value: value),
-              ),
+              onVote: (value) =>
+                  bloc.add(RoomProposalVoted(proposalId: room.proposals[i].id, value: value)),
               onEdit: () => _openProposalSheet(context, existing: room.proposals[i]),
-              onDelete: () => bloc.add(
-                RoomProposalDeleted(proposalId: room.proposals[i].id),
-              ),
+              onDelete: () => bloc.add(RoomProposalDeleted(proposalId: room.proposals[i].id)),
               onComment: () => _openProposalCommentSheet(context, room.proposals[i]),
             ),
           ],
@@ -249,8 +169,7 @@ class RoomPlanTab extends StatelessWidget {
 
   Widget _buildOrderSection(BuildContext context, Room room) {
     final colors = AppColors.of(context);
-    final ordered = [...room.proposals]
-      ..sort((a, b) => b.bordaScore.compareTo(a.bordaScore));
+    final ordered = [...room.proposals]..sort((a, b) => b.bordaScore.compareTo(a.bordaScore));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,7 +200,7 @@ class RoomPlanTab extends StatelessWidget {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+children: [
                   Text(
                     'Thứ tự lịch cuối (${state.draftOrderIds.length} chặng)',
                     style: AppTextStyles.h3(color: colors.primaryTextColor),
@@ -291,7 +210,8 @@ class RoomPlanTab extends StatelessWidget {
                     _OrderRow(
                       index: i,
                       total: state.draftOrderIds.length,
-                      title: room.proposals
+                      title:
+                          room.proposals
                               .where((p) => p.id == state.draftOrderIds[i])
                               .firstOrNull
                               ?.title ??
@@ -305,9 +225,7 @@ class RoomPlanTab extends StatelessWidget {
                     variant: AppButtonVariant.primary,
                     isExpanded: true,
                     isLoading: state.isSubmitting,
-                    onPressed: state.isSubmitting
-                        ? null
-                        : () => _openSealPlanSheet(context, room),
+                    onPressed: state.isSubmitting ? null : () => _openSealPlanSheet(context, room),
                   ),
                 ],
               ),
@@ -482,14 +400,12 @@ class RoomPlanTab extends StatelessWidget {
               leadingIcon: KeoIconType.send,
               variant: AppButtonVariant.primary,
               isExpanded: true,
-              onPressed: () {
+onPressed: () {
                 final text = controller.text.trim();
                 if (text.isEmpty) {
                   return;
                 }
-                bloc.add(
-                  RoomProposalCommentAdded(proposalId: proposal.id, content: text),
-                );
+                bloc.add(RoomProposalCommentAdded(proposalId: proposal.id, content: text));
                 Navigator.of(context, rootNavigator: true).maybePop();
               },
             ),
@@ -579,52 +495,7 @@ class RoomPlanTab extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final entry in history.reversed)
-            AppListRow(
-              title: entry.summary,
-              subtitle: entry.actor,
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmLifecycle(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required VoidCallback onConfirm,
-  }) {
-    showKeoBottomSheet<void>(
-      context: context,
-      title: title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppCallout(message: message, tone: AppCalloutTone.warningPeach),
-          SizedBox(height: Dimens.d16.responsive()),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Để sau',
-                  variant: AppButtonVariant.outline,
-                  onPressed: () => Navigator.of(context, rootNavigator: true).maybePop(),
-                ),
-              ),
-              SizedBox(width: Dimens.d8.responsive()),
-              Expanded(
-                child: AppButton(
-                  label: title,
-                  variant: AppButtonVariant.primary,
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).maybePop();
-                    onConfirm();
-                  },
-                ),
-              ),
-            ],
-          ),
+            AppListRow(title: entry.summary, subtitle: entry.actor),
         ],
       ),
     );
@@ -667,20 +538,14 @@ class _TimelineStepTile extends StatelessWidget {
                     size: Dimens.d16.responsive(),
                     color: colors.onPrimaryColor,
                   )
-                : Text(
-                    '$index',
-                    style: AppTextStyles.buttonSmall(color: colors.primaryColor),
-                  ),
+                : Text('$index', style: AppTextStyles.buttonSmall(color: colors.primaryColor)),
           ),
           SizedBox(width: Dimens.d12.responsive()),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  proposal.title,
-                  style: AppTextStyles.h3(color: colors.primaryTextColor),
-                ),
+                Text(proposal.title, style: AppTextStyles.h3(color: colors.primaryTextColor)),
                 if (proposal.description != null && proposal.description!.isNotEmpty) ...[
                   SizedBox(height: Dimens.d4.responsive()),
                   Text(
@@ -699,9 +564,7 @@ class _TimelineStepTile extends StatelessWidget {
                   SizedBox(height: Dimens.d10.responsive()),
                   AppButton(
                     label: proposal.completed ? 'Đã xong · hoàn tác' : 'Đánh dấu đã xong',
-                    variant: proposal.completed
-                        ? AppButtonVariant.soft
-                        : AppButtonVariant.outline,
+                    variant: proposal.completed ? AppButtonVariant.soft : AppButtonVariant.outline,
                     size: AppButtonSize.small,
                     onPressed: onToggleCompleted,
                   ),
@@ -737,11 +600,7 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    const voteOptions = [
-      (2, 'Rất muốn'),
-      (1, 'Đi cùng được'),
-      (0, 'Để dịp khác'),
-    ];
+const voteOptions = [(2, 'Rất muốn'), (1, 'Đi cũng được'), (0, 'Dịp khác')];
 
     return AppCard(
       child: Column(
@@ -750,28 +609,18 @@ class _ProposalCard extends StatelessWidget {
           Row(
             children: [
               AppPill(
-                label: inPlan ? 'Trong lịch đang đi' : 'Ý tưởng cho nhóm',
+                label: inPlan ? 'Trong lịch' : '${proposal.bordaScore} điểm',
                 tone: inPlan ? AppPillTone.green : AppPillTone.neutral,
               ),
               const Spacer(),
-              if (proposal.createdByMe)
-                const AppPill(
-                  label: 'Ý của bạn',
-                  tone: AppPillTone.green,
-                ),
+              if (proposal.createdByMe) const AppPill(label: 'Ý của bạn', tone: AppPillTone.green),
             ],
           ),
           SizedBox(height: Dimens.d10.responsive()),
-          Text(
-            proposal.title,
-            style: AppTextStyles.h3(color: colors.primaryTextColor),
-          ),
+          Text(proposal.title, style: AppTextStyles.h3(color: colors.primaryTextColor)),
           if (proposal.description != null && proposal.description!.isNotEmpty) ...[
             SizedBox(height: Dimens.d4.responsive()),
-            Text(
-              proposal.description!,
-              style: AppTextStyles.sub(color: colors.secondaryTextColor),
-            ),
+            Text(proposal.description!, style: AppTextStyles.sub(color: colors.secondaryTextColor)),
           ],
           SizedBox(height: Dimens.d10.responsive()),
           Wrap(
@@ -873,16 +722,10 @@ class _OrderRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(
-              '${index + 1}',
-              style: AppTextStyles.tinyStrong(color: colors.primaryColor),
-            ),
+            Text('${index + 1}', style: AppTextStyles.tinyStrong(color: colors.primaryColor)),
             SizedBox(width: Dimens.d10.responsive()),
             Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.subStrong(color: colors.primaryTextColor),
-              ),
+              child: Text(title, style: AppTextStyles.subStrong(color: colors.primaryTextColor)),
             ),
             AppIconButton(
               icon: KeoIconType.up,

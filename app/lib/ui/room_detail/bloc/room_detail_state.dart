@@ -6,10 +6,11 @@ import '../../../app.dart';
 part 'room_detail_state.freezed.dart';
 
 enum RoomDetailTab {
-  plan('Kế hoạch', KeoIconType.rooms),
+  plan('Lịch trình', KeoIconType.rooms),
+  ideas('Đề xuất', KeoIconType.leaf),
   schedule('Hẹn & đi cùng', KeoIconType.clock),
   money('Chia tiền', KeoIconType.wallet),
-  album('Album kỷ niệm', KeoIconType.gallery),
+  album('Album', KeoIconType.gallery),
   members('Thành viên', KeoIconType.users);
 
   const RoomDetailTab(this.label, this.icon);
@@ -41,11 +42,13 @@ abstract class RoomDetailState extends BaseBlocState with _$RoomDetailState {
     @Default(<PhotoPlacement>[]) List<PhotoPlacement> albumPhotos,
     @Default(<PhotoComment>[]) List<PhotoComment> albumComments,
     @Default(<PhotoComment>[]) List<PhotoComment> activePhotoComments,
+    @Default('') String activePhotoPlacementId,
+    @Default(false) bool isLoadingPhotoComments,
     @Default(<Moment>[]) List<Moment> myMoments,
     CalendarLink? calendarLink,
     @Default(false) bool isLoggedIn,
     @Default(RoomDetailTab.plan) RoomDetailTab activeTab,
-    @Default(RoomPlanSubTab.ideas) RoomPlanSubTab planSubTab,
+    @Default(RoomPlanSubTab.timeline) RoomPlanSubTab planSubTab,
     @Default(<String>[]) List<String> draftOrderIds,
     @Default(<String>[]) List<String> onlineMembershipIds,
     @Default('') String albumAuthorFilter,

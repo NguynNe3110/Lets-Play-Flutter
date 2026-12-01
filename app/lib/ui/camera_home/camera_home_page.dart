@@ -7,6 +7,7 @@ import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:gal/gal.dart';
+import 'package:get_it/get_it.dart';
 
 import '../../app.dart';
 import '../main/bloc/main_bloc.dart';
@@ -48,6 +49,8 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
 
   bool _isAppActive = true;
   bool _isModalRouteCurrent = true;
+  bool _isActivatingCamera = false;
+  int? _activatingCameraIndex;
   TabsRouter? _tabsRouter;
   StackRouter? _rootRouter;
   int _cameraOpGeneration = 0;
@@ -56,7 +59,10 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
   @override
   void initState() {
     super.initState();
-    _cameraHelper = widget.deviceHelper ?? CameraDeviceHelper();
+    _cameraHelper = widget.deviceHelper ??
+        (GetIt.instance.isRegistered<CameraDeviceHelper>()
+            ? GetIt.instance.get<CameraDeviceHelper>()
+            : CameraDeviceHelper());
     final initialLifecycle = WidgetsBinding.instance.lifecycleState;
     _isAppActive =
         initialLifecycle == null || initialLifecycle == AppLifecycleState.resumed;
@@ -85,8 +91,10 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     }
     if (!identical(_rootRouter, nextRootRouter)) {
       _rootRouter?.removeListener(_handleNavigationVisibilityChanged);
+      _rootRouter?.navigationHistory.removeListener(_handleNavigationVisibilityChanged);
       _rootRouter = nextRootRouter;
       _rootRouter?.addListener(_handleNavigationVisibilityChanged);
+      _rootRouter?.navigationHistory.addListener(_handleNavigationVisibilityChanged);
     }
 
     _syncCameraLifecycle();
@@ -102,8 +110,12 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
   bool get _isHomeTabActive => _tabsRouter == null || _tabsRouter!.activeIndex == 0;
 
   bool get _isRouteVisible {
-    if (_rootRouter != null && _rootRouter!.topRoute.name != MainRoute.name) {
-      return false;
+    if (_rootRouter != null) {
+      final topName = _rootRouter!.topRoute.name;
+
+      return topName == CameraHomeRoute.name ||
+          topName == HomeTab.name ||
+          topName == MainRoute.name;
     }
 
     return _isModalRouteCurrent;
@@ -133,12 +145,38 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final nextActive = state == AppLifecycleState.resumed;
-    if (_isAppActive == nextActive) {
+    if (state == AppLifecycleState.resumed) {
+      if (_isAppActive) {
+        return;
+      }
+      _isAppActive = true;
+      _syncCameraLifecycle();
       return;
     }
-    _isAppActive = nextActive;
-    _syncCameraLifecycle();
+
+    if (state == AppLifecycleState.inactive) {
+      // System permission dialogs on Android move the Activity to inactive
+      // while CameraController.initialize() is awaiting user consent.
+      if (_isActivatingCamera) {
+        return;
+      }
+      if (!_isAppActive) {
+        return;
+      }
+      _isAppActive = false;
+      _syncCameraLifecycle();
+      return;
+    }
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      if (!_isAppActive && _cameraController == null && !_isActivatingCamera) {
+        return;
+      }
+      _isAppActive = false;
+      _syncCameraLifecycle();
+    }
   }
 
   @override
@@ -146,6 +184,7 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
     WidgetsBinding.instance.removeObserver(this);
     _tabsRouter?.removeListener(_handleNavigationVisibilityChanged);
     _rootRouter?.removeListener(_handleNavigationVisibilityChanged);
+    _rootRouter?.navigationHistory.removeListener(_handleNavigationVisibilityChanged);
     _cameraOpGeneration++;
     final controller = _cameraController;
     _cameraController = null;
@@ -160,17 +199,27 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
       return;
     }
     if (_shouldCameraBeActive) {
-      final needsInit =
-          forceReinit || _cameraController == null || !_isCameraReady;
-      if (!needsInit) {
-        return;
+      final rawIndex = targetIndex ?? _selectedCameraIndex;
+      final index = _cameras.isNotEmpty ? rawIndex % _cameras.length : rawIndex;
+      if (!forceReinit) {
+        if (_cameraController != null &&
+            _isCameraReady &&
+            _selectedCameraIndex == index) {
+          return;
+        }
+        if (_isActivatingCamera && _activatingCameraIndex == index) {
+          return;
+        }
       }
+      _isActivatingCamera = true;
+      _activatingCameraIndex = index;
       final gen = ++_cameraOpGeneration;
-      final index = targetIndex ?? _selectedCameraIndex;
       _cameraSerialQueue = _cameraSerialQueue.then(
         (_) => _activateCameraInternal(index, gen, silentOnError: !forceReinit),
       );
     } else {
+      _isActivatingCamera = false;
+      _activatingCameraIndex = null;
       if (_cameraController == null && !_isCameraReady && !_isCameraMode) {
         _cameraOpGeneration++;
         return;
@@ -277,6 +326,11 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
         if (!silentOnError) {
           KeoToast.show(context, 'Không thể mở camera, dùng khung mẫu thay thế');
         }
+      }
+    } finally {
+      if (gen == _cameraOpGeneration) {
+        _isActivatingCamera = false;
+        _activatingCameraIndex = null;
       }
     }
   }
@@ -647,6 +701,7 @@ class _CameraHomePageState extends BasePageState<CameraHomePage, CameraHomeBloc>
               isCapturing: _isCapturing,
               onToggleFlash: _toggleFlash,
               onFlipCamera: _flipCamera,
+              onRetryCameraPressed: () => _syncCameraLifecycle(forceReinit: true),
               onCycleSampleScene: () => bloc.add(const CameraSampleSceneCycled()),
               onCapturePressed: _handleCapturePressed,
               onPickGalleryPressed: _handlePickGallery,

@@ -29,6 +29,7 @@ class CameraIdleView extends StatefulWidget {
     required this.onQuickFriendToggled,
     required this.onAllFriendsToggled,
     required this.onRoomToggled,
+    this.onRetryCameraPressed,
     this.onAddFriendTap,
     super.key,
   });
@@ -53,6 +54,7 @@ class CameraIdleView extends StatefulWidget {
   final ValueChanged<String> onQuickFriendToggled;
   final VoidCallback onAllFriendsToggled;
   final ValueChanged<String> onRoomToggled;
+  final VoidCallback? onRetryCameraPressed;
   final VoidCallback? onAddFriendTap;
 
   @override
@@ -314,9 +316,16 @@ class _CameraIdleViewState extends State<CameraIdleView> {
                 const Spacer(),
                 if (!showLiveCamera)
                   Flexible(
-                    child: AppPill(
-                      label: 'Khung mẫu · ${widget.state.sampleScene.label}',
-                      tone: AppPillTone.darkOverlay,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: widget.onRetryCameraPressed,
+                        borderRadius: BorderRadius.circular(Dimens.d20.responsive()),
+                        child: AppPill(
+                          label: 'Bật camera · ${widget.state.sampleScene.label}',
+                          tone: AppPillTone.darkOverlay,
+                        ),
+                      ),
                     ),
                   ),
               ],

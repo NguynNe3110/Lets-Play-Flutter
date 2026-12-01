@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app.dart';
 import 'package:app/ui/notifications/bloc/notifications_bloc.dart';
 import 'package:app/ui/notifications/bloc/notifications_event.dart';
@@ -5,6 +7,9 @@ import 'package:app/ui/notifications/bloc/notifications_state.dart';
 import 'package:app/ui/room/bloc/rooms_bloc.dart';
 import 'package:app/ui/room/bloc/rooms_event.dart';
 import 'package:app/ui/room/bloc/rooms_state.dart';
+import 'package:app/ui/room_detail/bloc/room_detail_bloc.dart';
+import 'package:app/ui/room_detail/bloc/room_detail_event.dart';
+import 'package:app/ui/room_detail/bloc/room_detail_state.dart';
 import 'package:app/ui/settings/bloc/settings_bloc.dart';
 import 'package:app/ui/settings/bloc/settings_event.dart';
 import 'package:app/ui/settings/bloc/settings_state.dart';
@@ -31,6 +36,8 @@ class _MockAppBloc extends MockBloc<AppEvent, AppState> implements AppBloc {}
 class _MockCommonBloc extends MockBloc<CommonEvent, CommonState> implements CommonBloc {}
 
 class _MockRoomsBloc extends MockBloc<RoomsEvent, RoomsState> implements RoomsBloc {}
+
+class _MockRoomDetailBloc extends MockBloc<RoomDetailEvent, RoomDetailState> implements RoomDetailBloc {}
 
 class _MockTimelineBloc extends MockBloc<TimelineEvent, TimelineState>
     implements TimelineBloc {}
@@ -121,7 +128,7 @@ void main() {
     await GetIt.instance.reset();
   });
 
-  testWidgets('RoomsPage renders filter chips, join row, and room cards', (tester) async {
+  testWidgets('RoomsPage renders status dropdown, join action, and room cards', (tester) async {
     when(() => roomsBloc.state).thenReturn(
       const RoomsState(
         isLoading: false,
@@ -140,10 +147,34 @@ void main() {
     await tester.pumpWidget(_wrapPage(const RoomsPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hiện tại'), findsOneWidget);
-    expect(find.text('Đã kết thúc'), findsOneWidget);
-    expect(find.text('Đã hủy'), findsOneWidget);
+    expect(find.byType(DropdownButton<RoomsFilter>), findsOneWidget);
+    expect(find.text('Đang hoạt động (1)'), findsOneWidget);
+    expect(find.text('Nhập mã'), findsOneWidget);
+    expect(find.byType(AppFilterChips<RoomsFilter>), findsNothing);
     expect(find.text('Chuyến đi Đà Lạt'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Leaving a room closes the members sheet before navigating back', (tester) async {
+    final detailBloc = _MockRoomDetailBloc();
+    final states = StreamController<RoomDetailState>();
+    addTearDown(states.close);
+    const initial = RoomDetailState(isLoading: false, room: Room(id: 'room-test', name: 'Kèo cuối tuần'));
+    whenListen(detailBloc, states.stream, initialState: initial);
+    when(() => navigator.pop()).thenAnswer((_) async => true);
+    GetIt.instance.registerFactory<RoomDetailBloc>(() => detailBloc);
+    await tester.pumpWidget(_wrapPage(const RoomDetailPage(roomId: 'room-test')));
+    await tester.pumpAndSettle();
+    expect(find.text('Đề xuất'), findsOneWidget);
+    expect(find.text('Chia tiền'), findsOneWidget);
+    expect(find.text('Album'), findsOneWidget);
+    await tester.tap(find.text('Thành viên - 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thành viên & kèo'), findsOneWidget);
+    states.add(initial.copyWith(shouldPop: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Thành viên & kèo'), findsNothing);
+    verify(() => navigator.pop()).called(1);
     expect(tester.takeException(), isNull);
   });
 

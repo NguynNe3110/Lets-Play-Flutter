@@ -7,11 +7,7 @@ import '../bloc/room_detail_event.dart';
 import '../bloc/room_detail_state.dart';
 
 class RoomMoneyTab extends StatelessWidget {
-  const RoomMoneyTab({
-    required this.state,
-    required this.bloc,
-    super.key,
-  });
+  const RoomMoneyTab({required this.state, required this.bloc, super.key});
 
   final RoomDetailState state;
   final RoomDetailBloc bloc;
@@ -27,65 +23,66 @@ class RoomMoneyTab extends StatelessWidget {
     final myPaid = data.expenses.fold<int>(
       0,
       (sum, e) =>
-          sum +
-          e.payers
-              .where((p) => p.membershipId == myId)
-              .fold<int>(0, (s, p) => s + p.amount),
+          sum + e.payers.where((p) => p.membershipId == myId).fold<int>(0, (s, p) => s + p.amount),
     );
-    final myBalance = data.balances.members
-            .where((m) => m.membershipId == myId)
-            .firstOrNull
-            ?.netAmount ??
-        0;
-    final hasPaidSettlement =
-        data.balances.settlements.any((s) => s.status == SettlementStatus.paid);
+    final myBalance =
+        data.balances.members.where((m) => m.membershipId == myId).firstOrNull?.netAmount ?? 0;
+    final hasPaidSettlement = data.balances.settlements.any(
+      (s) => s.status == SettlementStatus.paid,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: AppSectionHeader(
-                title: 'Đi vui, tiền bạc rõ ràng.',
-                subtitle: 'Sổ ghi chung · số tiền nguyên VND · không chuyển tiền thật.',
+        AppCard(
+          backgroundColor: colors.paleGreenColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          myBalance >= 0 ? 'Bạn còn được nhận' : 'Bạn còn cần trả',
+                          style: AppTextStyles.tiny(color: colors.primaryColor),
+                        ),
+                        SizedBox(height: Dimens.d6.responsive()),
+                        Text(
+                          _cash(myBalance.abs()),
+                          style: AppTextStyles.h1(color: colors.primaryColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppButton(
+                    label: 'Thêm chi',
+                    leadingIcon: KeoIconType.plus,
+                    variant: AppButtonVariant.outline,
+                    size: AppButtonSize.small,
+                    onPressed: () => _openExpenseFormSheet(context, room, hasPaidSettlement),
+                  ),
+                ],
               ),
-            ),
-            AppButton(
-              label: 'Thêm chi',
-              leadingIcon: KeoIconType.plus,
-              variant: AppButtonVariant.primary,
-              size: AppButtonSize.small,
-              onPressed: () => _openExpenseFormSheet(context, room, hasPaidSettlement),
-            ),
-          ],
-        ),
-        SizedBox(height: Dimens.d16.responsive()),
-        Row(
-          children: [
-            Expanded(
-              child: AppStatCard(
-                label: 'Cả nhóm đã chi',
-                value: _cash(totalSpent),
-                caption: '${data.expenses.length} khoản',
+              SizedBox(height: Dimens.d12.responsive()),
+              Wrap(
+                spacing: Dimens.d18.responsive(),
+                runSpacing: Dimens.d6.responsive(),
+                children: [
+                  Text(
+                    'Tổng chi nhóm  ${_cash(totalSpent)}',
+                    style: AppTextStyles.tiny(color: colors.primaryColor),
+                  ),
+                  Text(
+                    'Bạn đã ứng  ${_cash(myPaid)}',
+                    style: AppTextStyles.tiny(color: colors.primaryColor),
+                  ),
+                ],
               ),
-            ),
-            SizedBox(width: Dimens.d8.responsive()),
-            Expanded(
-              child: AppStatCard(
-                label: 'Bạn đã ứng',
-                value: _cash(myPaid),
-                caption: 'Tiền đã trả hộ',
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: Dimens.d8.responsive()),
-        AppStatCard(
-          label: myBalance >= 0 ? 'Bạn còn được nhận' : 'Bạn còn cần trả',
-          value: _cash(myBalance.abs()),
-          caption: 'Chỉ tính thanh toán đã xác nhận',
-          isAccent: true,
+            ],
+          ),
         ),
         SizedBox(height: Dimens.d20.responsive()),
         const AppSectionHeader(title: 'Các khoản chi'),
@@ -117,26 +114,17 @@ class RoomMoneyTab extends StatelessWidget {
                     amountText: _cash(data.expenses[i].totalAmount),
                     showChevron: true,
                     showDivider: i < data.expenses.length - 1,
-                    onTap: () => _openExpenseDetailSheet(
-                      context,
-                      room,
-                      data.expenses[i],
-                      hasPaidSettlement,
-                    ),
+                    onTap: () =>
+                        _openExpenseDetailSheet(context, room, data.expenses[i], hasPaidSettlement),
                   ),
               ],
             ),
           ),
         SizedBox(height: Dimens.d20.responsive()),
-        const AppSectionHeader(
-          title: 'Ai còn cần trả ai?',
-          subtitle: 'Gợi ý bù trừ số dư tối thiểu.',
-        ),
+        const AppSectionHeader(title: 'Cần thanh toán'),
         SizedBox(height: Dimens.d10.responsive()),
         if (data.balances.suggestedTransfers.isEmpty)
-          const AppCard(
-            child: Text('Cả nhóm đã cân bằng.'),
-          )
+          const AppCard(child: Text('Cả nhóm đã cân bằng.'))
         else
           AppCard(
             padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
@@ -149,8 +137,7 @@ class RoomMoneyTab extends StatelessWidget {
                     showDivider: i < data.balances.suggestedTransfers.length - 1,
                     onRecordPaid: () => bloc.add(
                       RoomSettlementCreated(
-                        fromMembershipId:
-                            data.balances.suggestedTransfers[i].fromMembershipId,
+                        fromMembershipId: data.balances.suggestedTransfers[i].fromMembershipId,
                         toMembershipId: data.balances.suggestedTransfers[i].toMembershipId,
                         amount: data.balances.suggestedTransfers[i].amount,
                       ),
@@ -161,68 +148,75 @@ class RoomMoneyTab extends StatelessWidget {
             ),
           ),
         SizedBox(height: Dimens.d20.responsive()),
-        const AppSectionHeader(title: 'Số dư từng người'),
-        SizedBox(height: Dimens.d10.responsive()),
-        if (data.balances.members.isNotEmpty)
-          AppCard(
-            padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
-            child: Column(
-              children: [
-                for (var i = 0; i < data.balances.members.length; i++)
-                  AppListRow(
-                    leading: AppAvatar(
-                      name: data.balances.members[i].displayName,
-                      size: AppAvatarSize.small,
-                    ),
-                    title: data.balances.members[i].displayName,
-                    amountText:
-                        '${data.balances.members[i].netAmount > 0 ? '+' : ''}${_cash(data.balances.members[i].netAmount)}',
-                    isAmountPositive: data.balances.members[i].netAmount >= 0,
-                    showDivider: i < data.balances.members.length - 1,
-                  ),
-              ],
-            ),
-          ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('Số dư từng người', style: AppTextStyles.subStrong()),
+          children: [
+            if (data.balances.members.isNotEmpty)
+              AppCard(
+                padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < data.balances.members.length; i++)
+                      AppListRow(
+                        leading: AppAvatar(
+                          name: data.balances.members[i].displayName,
+                          size: AppAvatarSize.small,
+                        ),
+                        title: data.balances.members[i].displayName,
+                        amountText:
+                            '${data.balances.members[i].netAmount > 0 ? '+' : ''}${_cash(data.balances.members[i].netAmount)}',
+                        isAmountPositive: data.balances.members[i].netAmount >= 0,
+                        showDivider: i < data.balances.members.length - 1,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
         if (data.balances.settlements.isNotEmpty) ...[
           SizedBox(height: Dimens.d20.responsive()),
-          const AppSectionHeader(title: 'Lịch sử thanh toán'),
-          SizedBox(height: Dimens.d10.responsive()),
-          AppCard(
-            padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
-            child: Column(
-              children: [
-                for (var i = 0; i < data.balances.settlements.length; i++)
-                  AppListRow(
-                    title:
-                        '${data.balances.settlements[i].from} → ${data.balances.settlements[i].to}',
-                    subtitle: data.balances.settlements[i].status == SettlementStatus.paid
-                        ? 'Đã xác nhận nhận tiền'
-                        : 'Đang chờ xác nhận',
-                    amountText: _cash(data.balances.settlements[i].amount),
-                    showDivider: i < data.balances.settlements.length - 1,
-                    trailing: (state.isHost ||
-                            data.balances.settlements[i].toMembershipId == myId)
-                        ? AppButton(
-                            label: data.balances.settlements[i].status ==
-                                    SettlementStatus.paid
-                                ? 'Đánh dấu chờ'
-                                : 'Đã nhận',
-                            variant: AppButtonVariant.soft,
-                            size: AppButtonSize.small,
-                            onPressed: () => bloc.add(
-                              RoomSettlementStatusUpdated(
-                                settlementId: data.balances.settlements[i].id,
-                                status: data.balances.settlements[i].status ==
-                                        SettlementStatus.paid
-                                    ? SettlementStatus.pending
-                                    : SettlementStatus.paid,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-              ],
-            ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+title: Text('Lịch sử thanh toán', style: AppTextStyles.subStrong()),
+            children: [
+              AppCard(
+                padding: EdgeInsets.symmetric(horizontal: Dimens.d16.responsive()),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < data.balances.settlements.length; i++)
+                      AppListRow(
+                        title:
+                            '${data.balances.settlements[i].from} → ${data.balances.settlements[i].to}',
+                        subtitle: data.balances.settlements[i].status == SettlementStatus.paid
+                            ? 'Đã xác nhận nhận tiền'
+                            : 'Đang chờ xác nhận',
+                        amountText: _cash(data.balances.settlements[i].amount),
+                        showDivider: i < data.balances.settlements.length - 1,
+                        trailing:
+                            (state.isHost || data.balances.settlements[i].toMembershipId == myId)
+                            ? AppButton(
+                                label: data.balances.settlements[i].status == SettlementStatus.paid
+                                    ? 'Đánh dấu chờ'
+                                    : 'Đã nhận',
+                                variant: AppButtonVariant.soft,
+                                size: AppButtonSize.small,
+                                onPressed: () => bloc.add(
+                                  RoomSettlementStatusUpdated(
+                                    settlementId: data.balances.settlements[i].id,
+                                    status:
+                                        data.balances.settlements[i].status == SettlementStatus.paid
+                                        ? SettlementStatus.pending
+                                        : SettlementStatus.paid,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ],
@@ -283,12 +277,7 @@ class RoomMoneyTab extends StatelessWidget {
                     variant: AppButtonVariant.soft,
                     onPressed: () {
                       Navigator.of(context, rootNavigator: true).maybePop();
-                      _openExpenseFormSheet(
-                        context,
-                        room,
-                        hasPaidSettlement,
-                        existing: expense,
-                      );
+                      _openExpenseFormSheet(context, room, hasPaidSettlement, existing: expense);
                     },
                   ),
                 ),
@@ -323,14 +312,12 @@ class RoomMoneyTab extends StatelessWidget {
     }
 
     final titleController = TextEditingController(text: existing?.title ?? '');
-    final amountController =
-        TextEditingController(text: existing?.totalAmount.toString() ?? '');
+    final amountController = TextEditingController(text: existing?.totalAmount.toString() ?? '');
     final noteController = TextEditingController(text: existing?.note ?? '');
     final members = room.members;
-    var payerId = existing?.payers.firstOrNull?.membershipId ??
-        (state.myMembershipId.isNotEmpty
-            ? state.myMembershipId
-            : (members.firstOrNull?.id ?? ''));
+    var payerId =
+        existing?.payers.firstOrNull?.membershipId ??
+        (state.myMembershipId.isNotEmpty ? state.myMembershipId : (members.firstOrNull?.id ?? ''));
     final selectedParticipants = <String>{
       if (existing != null)
         ...existing.shares.map((s) => s.membershipId)
@@ -362,10 +349,7 @@ class RoomMoneyTab extends StatelessWidget {
                 keyboardType: TextInputType.number,
               ),
               SizedBox(height: Dimens.d12.responsive()),
-              Text(
-                'Ai đã trả?',
-                style: AppTextStyles.tinyStrong(color: colors.primaryTextColor),
-              ),
+              Text('Ai đã trả?', style: AppTextStyles.tinyStrong(color: colors.primaryTextColor)),
               SizedBox(height: Dimens.d8.responsive()),
               AppFilterChips<String>(
                 wrap: true,
@@ -374,7 +358,7 @@ class RoomMoneyTab extends StatelessWidget {
                       (m) => AppFilterChipItem<String>(
                         value: m.id,
                         label: m.displayName,
-                        avatarName: m.displayName,
+avatarName: m.displayName,
                       ),
                     )
                     .toList(growable: false),
@@ -404,11 +388,7 @@ class RoomMoneyTab extends StatelessWidget {
                 SizedBox(height: Dimens.d6.responsive()),
               ],
               SizedBox(height: Dimens.d10.responsive()),
-              AppTextField(
-                title: 'Ghi chú (tùy chọn)',
-                controller: noteController,
-                maxLines: 2,
-              ),
+              AppTextField(title: 'Ghi chú (tùy chọn)', controller: noteController, maxLines: 2),
               SizedBox(height: Dimens.d16.responsive()),
               AppButton(
                 label: existing == null ? 'Lưu khoản chi' : 'Cập nhật khoản chi',
@@ -444,13 +424,9 @@ class RoomMoneyTab extends StatelessWidget {
                       expenseId: existing?.id,
                       title: title,
                       totalAmount: total,
-                      payers: [
-                        ExpenseAllocation(membershipId: payerId, amount: total),
-                      ],
+                      payers: [ExpenseAllocation(membershipId: payerId, amount: total)],
                       shares: shares,
-                      note: noteController.text.trim().isEmpty
-                          ? null
-                          : noteController.text.trim(),
+                      note: noteController.text.trim().isEmpty ? null : noteController.text.trim(),
                     ),
                   );
                   Navigator.of(sheetContext).maybePop();

@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 
-import '../../app.dart';
+import '../../../app.dart';
 
 class RoomCard extends StatelessWidget {
   const RoomCard({
@@ -10,6 +10,7 @@ class RoomCard extends StatelessWidget {
     required this.statusLabel,
     required this.memberCount,
     this.statusTone = AppPillTone.darkOverlay,
+    this.compact = false,
     this.region,
     this.scheduleText,
     this.coverImageUrl,
@@ -22,6 +23,7 @@ class RoomCard extends StatelessWidget {
 
   factory RoomCard.fromAccountRoom({
     required AccountRoom room,
+    bool compact = false,
     List<AppAvatarItem> memberAvatars = const <AppAvatarItem>[],
     String? coverImageUrl,
     String? footerTrailingText,
@@ -35,6 +37,7 @@ class RoomCard extends StatelessWidget {
 
     return RoomCard(
       key: key,
+      compact: compact,
       title: room.name.isEmpty ? 'Kèo chưa đặt tên' : room.name,
       statusLabel: mapRoomStatusLabel(status: room.status, phase: room.phase),
       statusTone: mapRoomStatusTone(status: room.status),
@@ -74,6 +77,7 @@ class RoomCard extends StatelessWidget {
     );
   }
 
+  final bool compact;
   final String title;
   final String statusLabel;
   final AppPillTone statusTone;
@@ -86,10 +90,7 @@ class RoomCard extends StatelessWidget {
   final String? inviteCode;
   final VoidCallback? onTap;
 
-  static String mapRoomStatusLabel({
-    required RoomStatus status,
-    required RoomPhase phase,
-  }) {
+  static String mapRoomStatusLabel({required RoomStatus status, required RoomPhase phase}) {
     if (status == RoomStatus.ended) {
       return 'Đã kết thúc';
     }
@@ -119,10 +120,8 @@ class RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final radius = Dimens.d26.responsive();
-    final locationLabel = (region != null && region!.isNotEmpty)
-        ? region!
-        : 'Chưa chọn địa điểm';
+    final radius = (compact ? Dimens.d20 : Dimens.d26).responsive();
+    final locationLabel = (region != null && region!.isNotEmpty) ? region! : 'Chưa chọn địa điểm';
     final timeLabel = (scheduleText != null && scheduleText!.isNotEmpty)
         ? scheduleText!
         : 'Chưa chốt giờ';
@@ -142,7 +141,7 @@ class RoomCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: Dimens.d156.responsive(),
+              height: (compact ? Dimens.d128 : Dimens.d156).responsive(),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -154,10 +153,7 @@ class RoomCard extends StatelessWidget {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           stops: const [0.4, 1.0],
-                          colors: [
-                            Colors.transparent,
-                            colors.photoOverlayColor,
-                          ],
+                          colors: [Colors.transparent, colors.photoOverlayColor],
                         ),
                       ),
                     ),
@@ -165,30 +161,28 @@ class RoomCard extends StatelessWidget {
                   Positioned(
                     top: Dimens.d13.responsive(),
                     left: Dimens.d14.responsive(),
-                    child: AppPill(
-                      label: statusLabel,
-                      tone: statusTone,
-                    ),
+                    child: AppPill(label: statusLabel, tone: statusTone),
                   ),
-                  Positioned(
-                    right: Dimens.d15.responsive(),
-                    bottom: Dimens.d12.responsive(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        KeoIcon(
-                          KeoIconType.users,
-                          size: Dimens.d14.responsive(),
-                          color: colors.onPrimaryColor,
-                        ),
-                        SizedBox(width: Dimens.d5.responsive()),
-                        Text(
-                          '$memberCount',
-                          style: AppTextStyles.micro(color: colors.onPrimaryColor),
-                        ),
-                      ],
+                  if (!compact)
+                    Positioned(
+                      right: Dimens.d15.responsive(),
+                      bottom: Dimens.d12.responsive(),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          KeoIcon(
+                            KeoIconType.users,
+                            size: Dimens.d14.responsive(),
+                            color: colors.onPrimaryColor,
+                          ),
+                          SizedBox(width: Dimens.d5.responsive()),
+                          Text(
+                            '$memberCount',
+                            style: AppTextStyles.micro(color: colors.onPrimaryColor),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -197,10 +191,7 @@ class RoomCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.h2(color: colors.primaryTextColor),
-                  ),
+                  Text(title, style: AppTextStyles.h2(color: colors.primaryTextColor)),
                   SizedBox(height: Dimens.d6.responsive()),
                   Row(
                     children: [
@@ -213,9 +204,7 @@ class RoomCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           '$locationLabel · $timeLabel',
-                          style: AppTextStyles.tiny(
-                            color: colors.secondaryTextColor,
-                          ),
+                          style: AppTextStyles.tiny(color: colors.secondaryTextColor),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -227,7 +216,7 @@ class RoomCard extends StatelessWidget {
                     children: [
                       if (memberAvatars.isNotEmpty)
                         AppAvatarStack(items: memberAvatars)
-                      else if (inviteCode != null && inviteCode!.isNotEmpty)
+                      else if (!compact && inviteCode != null && inviteCode!.isNotEmpty)
                         AppPill(
                           label: 'Mã $inviteCode',
                           tone: AppPillTone.green,
@@ -236,13 +225,10 @@ class RoomCard extends StatelessWidget {
                       else
                         const SizedBox.shrink(),
                       const Spacer(),
-                      if (footerTrailingText != null &&
-                          footerTrailingText!.isNotEmpty) ...[
+                      if (footerTrailingText != null && footerTrailingText!.isNotEmpty) ...[
                         Text(
                           footerTrailingText!,
-                          style: AppTextStyles.tiny(
-                            color: colors.secondaryTextColor,
-                          ),
+                          style: AppTextStyles.tiny(color: colors.secondaryTextColor),
                         ),
                         SizedBox(width: Dimens.d6.responsive()),
                       ],
@@ -280,18 +266,11 @@ class _RoomCoverArt extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            colors.paleGreenColor,
-            colors.cameraStageColor,
-          ],
+          colors: [colors.paleGreenColor, colors.cameraStageColor],
         ),
       ),
       child: Center(
-        child: KeoIcon(
-          KeoIconType.leaf,
-          size: Dimens.d40.responsive(),
-          color: colors.primaryColor,
-        ),
+        child: KeoIcon(KeoIconType.leaf, size: Dimens.d40.responsive(), color: colors.primaryColor),
       ),
     );
 

@@ -8,7 +8,7 @@ export 'domain_card/comment_item.dart';
 export 'domain_card/friend_code_card.dart';
 export 'domain_card/photo_tile.dart';
 export 'domain_card/reaction_bar.dart';
-export 'domain_card/room_card.dart';
+export '../ui/room/widget/room_card.dart';
 export 'icon/keo_icon.dart';
 export 'input/app_choice_tile.dart';
 export 'input/app_filter_chips.dart';

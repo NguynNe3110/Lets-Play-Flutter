@@ -152,6 +152,7 @@ class RoomDetailBloc extends BaseBloc<RoomDetailEvent, RoomDetailState> {
   final IsLoggedInUseCase _isLoggedInUseCase;
 
   StreamSubscription<RoomEvent>? _sseSubscription;
+  int _photoCommentsRequest = 0;
 
   @override
   Future<void> close() async {
@@ -198,6 +199,8 @@ class RoomDetailBloc extends BaseBloc<RoomDetailEvent, RoomDetailState> {
 
   RoomDetailTab _parseTab(String? raw) {
     switch (raw) {
+      case 'ideas':
+        return RoomDetailTab.ideas;
       case 'schedule':
         return RoomDetailTab.schedule;
       case 'money':
@@ -1226,16 +1229,25 @@ class RoomDetailBloc extends BaseBloc<RoomDetailEvent, RoomDetailState> {
     RoomPhotoCommentsRequested event,
     Emitter<RoomDetailState> emit,
   ) async {
+    final request = ++_photoCommentsRequest;
+    emit(state.copyWith(activePhotoPlacementId: event.placementId,
+      activePhotoComments: const [], isLoadingPhotoComments: true));
     await runBlocCatching(
       handleLoading: false,
       handleError: false,
       handleRetry: false,
+      doOnError: (exception) async {
+        if (!emit.isDone && request == _photoCommentsRequest && state.activePhotoPlacementId == event.placementId) {
+          emit(state.copyWith(isLoadingPhotoComments: false,
+            toastMessage: exceptionMessageMapper.map(exception)));
+        }
+      },
       action: () async {
         final out = await _getPlacementCommentsUseCase.execute(
           GetPlacementCommentsInput(placementId: event.placementId),
         );
-        if (!emit.isDone) {
-          emit(state.copyWith(activePhotoComments: out.comments));
+        if (!emit.isDone && request == _photoCommentsRequest && state.activePhotoPlacementId == event.placementId) {
+          emit(state.copyWith(activePhotoComments: out.comments, isLoadingPhotoComments: false));
         }
       },
     );
@@ -1275,7 +1287,8 @@ class RoomDetailBloc extends BaseBloc<RoomDetailEvent, RoomDetailState> {
         if (!emit.isDone) {
           emit(
             state.copyWith(
-              activePhotoComments: commentsOut.comments,
+              activePhotoComments: state.activePhotoPlacementId == event.placementId
+                  ? commentsOut.comments : state.activePhotoComments,
               toastMessage: 'Đã gửi bình luận.',
             ),
           );
@@ -1314,7 +1327,8 @@ class RoomDetailBloc extends BaseBloc<RoomDetailEvent, RoomDetailState> {
         if (!emit.isDone) {
           emit(
             state.copyWith(
-              activePhotoComments: commentsOut.comments,
+              activePhotoComments: state.activePhotoPlacementId == event.placementId
+                  ? commentsOut.comments : state.activePhotoComments,
               toastMessage: 'Đã xóa bình luận.',
             ),
           );
