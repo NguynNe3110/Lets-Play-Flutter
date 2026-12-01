@@ -72,4 +72,8 @@ env/
 *.mdb
 pubspec_overrides.yaml
 
-/docs/
+# Tài liệu cục bộ; cho phép theo dõi Markdown bàn giao yêu cầu.
+/docs/*
+!/docs/requirements/
+/docs/requirements/*
+!/docs/requirements/*.md
